@@ -72,3 +72,36 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.hold {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--notice-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--notice-warning-background);
+  color: var(--warning-text);
+}
+
+.holdText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--text-xs-size);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.holdText strong {
+  font-weight: 650;
+}
+
+.holdText time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

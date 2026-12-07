@@ -38,8 +38,9 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { type IMMessage } from "@/models/conversations";
 import { roomTaskParent, roomTaskMessageAnchors } from "@/models/roomTasks";
+import { resumeRoomTasks } from "@/api/tasks";
 import { localizeAPIError } from "@/shared/i18n";
-import { useRoomTasks } from "../useRoomTasks";
+import { useRoomHold, useRoomTasks } from "../useRoomTasks";
 import {
   conversationActivityAgents,
   conversationActivityEntries,
@@ -56,6 +57,21 @@ export function ConversationPane(props: ConversationPaneProps) {
 function RoomTaskConversation(props: ConversationPaneProps) {
   const { conversation, t } = props;
   const query = useRoomTasks(conversation);
+  const hold = useRoomHold(conversation);
+  const [resumingHold, setResumingHold] = useState(false);
+  const [holdError, setHoldError] = useState("");
+  const resumeHold = async () => {
+    setResumingHold(true);
+    setHoldError("");
+    try {
+      await resumeRoomTasks(conversation.id);
+      await Promise.all([hold.refetch(), query.refetch()]);
+    } catch (error) {
+      setHoldError(errorMessage(error));
+    } finally {
+      setResumingHold(false);
+    }
+  };
   const [params, setParams] = useSearchParams();
   const selected = params.get("task") ?? "";
   const trigger = useRef<HTMLElement | null>(null);
@@ -104,6 +120,12 @@ function RoomTaskConversation(props: ConversationPaneProps) {
           tasks={tasks}
           loading={query.isLoading}
           refreshing={query.isFetching}
+          hold={hold.data ?? null}
+          holdError={holdError}
+          resumingHold={resumingHold}
+          onResumeHold={() => {
+            void resumeHold();
+          }}
           error={query.isError ? localizeAPIError(query.error, t, t("tasksLoadFailed")) : ""}
           onRefresh={() => {
             void query.refetch();

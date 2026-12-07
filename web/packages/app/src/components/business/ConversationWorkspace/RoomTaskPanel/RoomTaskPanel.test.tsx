@@ -124,3 +124,48 @@ describe("RoomTaskPanel", () => {
     expect(screen.getByRole("button", { name: t("tasksRefresh") })).toBeDisabled();
   });
 });
+
+describe("RoomTaskPanel hold banner", () => {
+  it("显示人工暂停横幅，并在点击恢复时触发回调", async () => {
+    const user = userEvent.setup();
+    const translate = createTranslator("zh");
+    const onResumeHold = vi.fn();
+    render(
+      <RoomTaskPanel
+        roomID="r"
+        tasks={tasks}
+        loading={false}
+        error=""
+        hold={{ reason: "paused", at: "2026-12-07T06:30:00Z" }}
+        onResumeHold={onResumeHold}
+        onRefresh={vi.fn()}
+        onSelectTask={vi.fn()}
+        locale="zh"
+        t={translate}
+      />,
+    );
+    expect(screen.getByText(translate("roomHoldTitle"))).toBeTruthy();
+    expect(screen.getByText(translate("roomHoldPausedHint"))).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: translate("roomHoldResume") }));
+    expect(onResumeHold).toHaveBeenCalledTimes(1);
+  });
+
+  it("恢复失败时显示错误提示", () => {
+    const translate = createTranslator("zh");
+    render(
+      <RoomTaskPanel
+        roomID="r"
+        tasks={tasks}
+        loading={false}
+        error=""
+        hold={{ reason: "stopped" }}
+        holdError="room tasks are held by a human"
+        onRefresh={vi.fn()}
+        onSelectTask={vi.fn()}
+        locale="zh"
+        t={translate}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toContain(translate("roomHoldResumeFailed"));
+  });
+});

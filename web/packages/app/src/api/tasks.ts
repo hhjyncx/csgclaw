@@ -262,3 +262,58 @@ export async function fetchRoomTaskEvents(
 export async function stopRoomTask(roomID: string, taskID: string): Promise<void> {
   await post(`/api/v1/rooms/${encodeURIComponent(roomID)}/tasks/${encodeURIComponent(taskID)}/stop`, {});
 }
+
+export type RoomHold = {
+  reason: string;
+  acted_by?: string;
+  task_ids?: string[];
+  at?: string;
+};
+
+function parseRoomHold(payload: unknown): RoomHold | null {
+  if (typeof payload !== "object" || payload === null) {
+    return null;
+  }
+  const hold = (payload as { hold?: unknown }).hold;
+  if (typeof hold !== "object" || hold === null) {
+    return null;
+  }
+  const record = hold as Record<string, unknown>;
+  const reason = typeof record.reason === "string" ? record.reason : "";
+  if (!reason) {
+    return null;
+  }
+  const taskIDs = Array.isArray(record.task_ids) ? record.task_ids.map((id) => String(id)) : undefined;
+  return {
+    reason,
+    acted_by: typeof record.acted_by === "string" ? record.acted_by : undefined,
+    task_ids: taskIDs,
+    at: typeof record.at === "string" ? record.at : undefined,
+  };
+}
+
+export async function fetchRoomHold(roomID: string, signal?: AbortSignal): Promise<RoomHold | null> {
+  return parseRoomHold(
+    await get<unknown>(`/api/v1/rooms/${encodeURIComponent(roomID)}/tasks/hold`, { signal, cache: "no-store" }),
+  );
+}
+
+export async function holdRoomTasks(roomID: string, reason = "paused"): Promise<RoomHold | null> {
+  return parseRoomHold(await post(`/api/v1/rooms/${encodeURIComponent(roomID)}/tasks/hold`, { reason }));
+}
+
+export async function holdRoomTask(roomID: string, taskID: string, reason = "stopped"): Promise<RoomHold | null> {
+  return parseRoomHold(
+    await post(`/api/v1/rooms/${encodeURIComponent(roomID)}/tasks/${encodeURIComponent(taskID)}/hold`, { reason }),
+  );
+}
+
+export async function resumeRoomTasks(roomID: string): Promise<RoomHold | null> {
+  return parseRoomHold(await post(`/api/v1/rooms/${encodeURIComponent(roomID)}/tasks/resume`, {}));
+}
+
+export async function resumeRoomTask(roomID: string, taskID: string): Promise<RoomHold | null> {
+  return parseRoomHold(
+    await post(`/api/v1/rooms/${encodeURIComponent(roomID)}/tasks/${encodeURIComponent(taskID)}/resume`, {}),
+  );
+}
