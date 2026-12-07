@@ -44,6 +44,12 @@ Apply these rules when changing user-visible layout, controls, navigation, field
 - **FLOW-04:** Verify task entry, completion, cancel and return paths, including browser back/forward for routed views. Follow the agreed policy for unsaved edits and destructive actions; use confirmation or undo where appropriate to the risk. Do not invent autosave, persistence or cancellation support.
 - **FLOW-05:** Where role restrictions apply, present unavailable actions and permission feedback consistently, without unexplained inert controls.
 
+## Running-Turn Input
+
+- **INTR-01:** While an Agent turn is running, sending text must happen in a named mode: **interject** (插话, folded into the running turn) or **queue** (排队, sent as the next turn). The choice is visible in the composer, persists per conversation session, and the two modes must be distinguishable without opening a menu.
+- **INTR-02:** Interject is the default and `Ctrl`/`Cmd`+`Enter` always interjects. After a send, acknowledge the outcome in the composer ("已插话到当前轮" / "已排队，本轮结束后自动发送") instead of relying on the transcript alone; a steered message may render inside the running turn.
+- **INTR-03:** "Busy" for these affordances must be derived from the running turn, not only from the room work lease: direct chats have no lease while a turn is still running. Keep the fallback truthful — when the server cannot steer (attachments, task instructions, notifications, another room, no active turn yet), the message is queued and the hint must say so.
+
 ## Verification And Handoff
 
 - Run the applicable checks in [development.md](development.md). Add focused regression coverage for changed behavior using the existing tooling; documentation-only edits do not require frontend runtime tests.
