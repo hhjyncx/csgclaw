@@ -87,6 +87,10 @@ export type ConversationComposerProps = ComposerResourceProps & {
   onRetrySaveDraft?: () => void;
   onDismissDraftSaveError?: () => void;
   onSendMessage: () => VoidOrPromise;
+  conversationBusy?: boolean;
+  interjectChoice?: "interject" | "queue";
+  onInterjectChoiceChange?: (choice: "interject" | "queue") => void;
+  queuedSendCount?: number;
   onStopSend?: () => void;
   onUndoRemoveAttachment?: () => void;
   onStopWorkingTurn?: (participant: ConversationWorkingParticipant) => VoidOrPromise;
@@ -101,6 +105,11 @@ export type ConversationComposerProps = ComposerResourceProps & {
   slashPickerOpen: boolean;
   t: TranslateFn;
   workingParticipants?: ConversationWorkingParticipant[];
+  /**
+   * True when the room has an active turn even without a work lease (for example a direct
+   * chat that is still executing). Interjections still join the running turn server-side.
+   */
+  agentBusy?: boolean;
   stoppableParticipant?: ConversationWorkingParticipant;
   toolbar?: ReactNode;
   statusSlot?: ReactNode;
@@ -141,6 +150,7 @@ export const ConversationComposer = memo(function ConversationComposer({
   slashPickerOpen,
   t,
   workingParticipants = [],
+  agentBusy = false,
   stoppableParticipant,
   toolbar,
   statusSlot,
@@ -157,6 +167,10 @@ export const ConversationComposer = memo(function ConversationComposer({
   onRemoveAttachment = () => {},
   onClearDraft,
   onSendMessage,
+  conversationBusy = false,
+  interjectChoice = "interject",
+  onInterjectChoiceChange,
+  queuedSendCount = 0,
   onStopSend,
   onStopWorkingTurn,
   onSyncComposer,
@@ -198,8 +212,12 @@ export const ConversationComposer = memo(function ConversationComposer({
       ? stoppableParticipant
       : undefined;
   const stopping = Boolean(isSending || stopTarget);
+  // Direct chats have no work lease but can still hold an active turn; treat both as "busy"
+  // so the interject affordance matches what the server will actually do.
+  const busy = workingParticipants.length > 0 || agentBusy || conversationBusy;
+  const interjectChoiceActive = interjectChoice === "interject";
   // A draft typed while an agent is working is an interjection: it joins the running turn.
-  const interjecting = workingParticipants.length > 0 && canSend && !isSending && !resourcePicker.active;
+  const interjecting = busy && interjectChoiceActive && canSend && !isSending && !resourcePicker.active;
   const sendLabel = isSending
     ? t("stopSending")
     : stopTarget
@@ -214,7 +232,7 @@ export const ConversationComposer = memo(function ConversationComposer({
       ? t("conversationWorkingStopSending")
       : sendLabel;
   const placeholder = t(
-    workingParticipants.length > 0 ? "interjectPlaceholder" : textOnly ? "cloudChatPlaceholder" : "inputPlaceholder",
+    busy ? "interjectPlaceholder" : textOnly ? "cloudChatPlaceholder" : "inputPlaceholder",
   );
   const actionSuggestions = useMemo(
     () => composerActionSuggestions(draftText, managerDirect),
@@ -260,16 +278,30 @@ export const ConversationComposer = memo(function ConversationComposer({
         />
       ) : null}
       {statusSlot}
-      {workingParticipants.length > 0 ? (
+      {busy ? (
         <div
           className={conversationComposerStyles["interject-hint"]}
           data-active={interjecting ? "true" : "false"}
-          role="note"
+          role="group"
+          aria-label={t("interjectBadge")}
         >
           <Keyboard aria-hidden="true" />
-          <span className={conversationComposerStyles["interject-hint-badge"]}>{t("interjectBadge")}</span>
-          <span>{t("interjectHint")}</span>
-          <kbd className={conversationComposerStyles["interject-hint-key"]}>Enter</kbd>
+          <button
+            type="button"
+            className={conversationComposerStyles["interject-choice"]}
+            aria-pressed={interjectChoiceActive}
+            onClick={() => onInterjectChoiceChange?.(interjectChoiceActive ? "queue" : "interject")}
+          >
+            {interjectChoiceActive ? t("interjectToggleOn") : t("interjectToggleOff")}
+          </button>
+          <span>{interjectChoiceActive ? t("interjectHint") : t("interjectQueueHint")}</span>
+          {queuedSendCount > 0 ? (
+            <span className={conversationComposerStyles["interject-queued"]}>
+              {t("interjectQueued")}
+              {queuedSendCount}
+            </span>
+          ) : null}
+          <kbd className={conversationComposerStyles["interject-hint-key"]}>Ctrl/⌘+Enter</kbd>
         </div>
       ) : null}
       {workingParticipants.length > 0 ? (

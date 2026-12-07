@@ -160,6 +160,11 @@ export type ConversationPaneProps = {
   onRetrySaveDraft?: () => void;
   onDismissDraftSaveError?: () => void;
   onSendMessage: () => VoidOrPromise;
+  onSendInterjections?: (texts: string[]) => VoidOrPromise;
+  conversationBusy?: boolean;
+  interjectChoice?: "interject" | "queue";
+  onInterjectChoiceChange?: (choice: "interject" | "queue") => void;
+  queuedSendCount?: number;
   onStopSend?: () => void;
   onUndoRemoveAttachment?: () => void;
   onStopWorkingTurn?: (participant: ConversationWorkingParticipant) => VoidOrPromise;
