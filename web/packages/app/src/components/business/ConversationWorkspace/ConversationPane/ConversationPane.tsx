@@ -278,6 +278,7 @@ function ConversationPaneContent({
   interjectChoice,
   onInterjectChoiceChange,
   queuedSendCount,
+  interjectNotice,
   cloudSendConfirmation,
   onRetrySend,
   onStopSend,
@@ -775,6 +776,7 @@ function ConversationPaneContent({
         interjectChoice={interjectChoice}
         onInterjectChoiceChange={onInterjectChoiceChange}
         queuedSendCount={queuedSendCount}
+        interjectNotice={interjectNotice}
         onStopSend={onStopSend}
         onUndoRemoveAttachment={onUndoRemoveAttachment}
         onStopWorkingTurn={onStopWorkingTurn}

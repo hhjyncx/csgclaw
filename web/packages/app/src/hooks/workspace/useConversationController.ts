@@ -694,6 +694,16 @@ export function useConversationController({
   // running turn, or hold the message and send it as the next turn.
   const [interjectChoice, setInterjectChoice] = useState<"interject" | "queue">("interject");
   const [queuedSends, setQueuedSends] = useState<string[]>([]);
+  // Short-lived acknowledgement: an interjection must look different from a normal send.
+  const [interjectNotice, setInterjectNotice] = useState<"interjected" | "queued" | null>(null);
+  const interjectNoticeTimerRef = useRef<number | null>(null);
+  const showInterjectNotice = useCallback((kind: "interjected" | "queued") => {
+    setInterjectNotice(kind);
+    if (interjectNoticeTimerRef.current !== null) {
+      window.clearTimeout(interjectNoticeTimerRef.current);
+    }
+    interjectNoticeTimerRef.current = window.setTimeout(() => setInterjectNotice(null), 6000);
+  }, []);
   const agentTurnActive = useMemo(
     () =>
       (selectedConversation?.messages ?? []).some((message) => {
@@ -1302,6 +1312,7 @@ export function useConversationController({
         return;
       }
       setQueuedSends((current) => [...current, held]);
+      showInterjectNotice("queued");
       clearComposer(roomID);
       return;
     }
@@ -1348,6 +1359,9 @@ export function useConversationController({
         },
       );
       setBootstrapData((current) => appendMessageToData(current, roomID, created));
+      if (interjecting) {
+        showInterjectNotice("interjected");
+      }
       if (getComposerDraft(roomDraftKey) === roomDraftSnapshot) clearComposer(roomID);
       delete pendingClientMessagesRef.current[roomID];
       setComposerSendStatesByConversationId((current) => ({
@@ -2272,6 +2286,7 @@ export function useConversationController({
       interjectChoice,
       onInterjectChoiceChange: setInterjectChoice,
       queuedSendCount: queuedSends.length,
+      interjectNotice,
       onRetrySend: () => sendMessage(),
       onStopSend: stopSending,
       composerError: (draftSegments.length ? cloudDisabledReason : "") || composerError,

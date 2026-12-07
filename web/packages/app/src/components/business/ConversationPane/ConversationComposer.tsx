@@ -17,7 +17,7 @@ import type { SkillContinuation } from "@/models/slashCommands";
 import { WorkingTurnStatus } from "./WorkingTurnStatus";
 import { memo, useId, useMemo, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject, ReactNode } from "react";
-import { ArrowUp, Eraser, Keyboard, RotateCcw, Square, Undo2 } from "lucide-react";
+import { ArrowUp, Check, Eraser, Keyboard, RotateCcw, Square, Undo2 } from "lucide-react";
 import { CLIProxyAuthControl } from "@/components/business/ProfileControls";
 import { ComposerDraftSaveNotice } from "@/components/business/ComposerDraftSaveNotice";
 import type { DocumentPreviewRequest } from "@/components/business/DocumentPreviewPanel";
@@ -91,6 +91,7 @@ export type ConversationComposerProps = ComposerResourceProps & {
   interjectChoice?: "interject" | "queue";
   onInterjectChoiceChange?: (choice: "interject" | "queue") => void;
   queuedSendCount?: number;
+  interjectNotice?: "interjected" | "queued" | null;
   onStopSend?: () => void;
   onUndoRemoveAttachment?: () => void;
   onStopWorkingTurn?: (participant: ConversationWorkingParticipant) => VoidOrPromise;
@@ -171,6 +172,7 @@ export const ConversationComposer = memo(function ConversationComposer({
   interjectChoice = "interject",
   onInterjectChoiceChange,
   queuedSendCount = 0,
+  interjectNotice = null,
   onStopSend,
   onStopWorkingTurn,
   onSyncComposer,
@@ -276,6 +278,12 @@ export const ConversationComposer = memo(function ConversationComposer({
         />
       ) : null}
       {statusSlot}
+      {interjectNotice ? (
+        <div className={conversationComposerStyles["interject-notice"]} data-kind={interjectNotice} role="status">
+          <Check aria-hidden="true" />
+          <span>{interjectNotice === "interjected" ? t("interjectSentHint") : t("interjectQueuedHint")}</span>
+        </div>
+      ) : null}
       {busy ? (
         <div
           className={conversationComposerStyles["interject-hint"]}

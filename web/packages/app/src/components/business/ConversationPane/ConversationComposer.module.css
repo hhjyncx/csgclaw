@@ -245,3 +245,26 @@
     transform: translateY(0);
   }
 }
+
+.interject-notice {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  margin: 0 var(--space-2) var(--space-2);
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--success, #22c55e) 34%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--success, #22c55e) 12%, transparent);
+  color: color-mix(in srgb, var(--success, #22c55e) 82%, var(--text-1));
+  font-size: var(--text-xs-size);
+  line-height: 1.4;
+  animation: interject-hint-in 160ms ease-out;
+}
+
+.interject-notice svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}

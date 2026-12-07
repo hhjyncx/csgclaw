@@ -165,6 +165,7 @@ export type ConversationPaneProps = {
   interjectChoice?: "interject" | "queue";
   onInterjectChoiceChange?: (choice: "interject" | "queue") => void;
   queuedSendCount?: number;
+  interjectNotice?: "interjected" | "queued" | null;
   onStopSend?: () => void;
   onUndoRemoveAttachment?: () => void;
   onStopWorkingTurn?: (participant: ConversationWorkingParticipant) => VoidOrPromise;
