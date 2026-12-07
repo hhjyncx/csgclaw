@@ -32,7 +32,8 @@ import {
   userDisplayName,
 } from "@/models/conversations";
 import { RoomTaskDialog, RoomTaskReference } from "../RoomTaskDialog";
-import { RoomHoldBanner, RoomHoldControl, RoomTaskPanel } from "../RoomTaskPanel";
+import { RoomHoldControl, RoomTaskPanel } from "../RoomTaskPanel";
+
 import { RoomMembersPanel } from "@/components/business/RoomMembersPanel";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -50,7 +51,6 @@ import {
 type RoomTaskSlots = {
   taskPanel?: ReactNode;
   taskDialog?: ReactNode;
-  holdBanner?: ReactNode;
   holdAction?: ReactNode;
   taskFooter?: (message: IMMessage) => ReactNode;
 };
@@ -91,18 +91,6 @@ function RoomTaskConversation(props: ConversationPaneProps) {
       setResumingHold(false);
     }
   };
-  const holdBanner = hold.data ? (
-    <RoomHoldBanner
-      hold={hold.data}
-      resuming={resumingHold}
-      error={holdError}
-      locale={props.locale}
-      t={t}
-      onResume={() => {
-        void resumeHold();
-      }}
-    />
-  ) : null;
   const holdAction = (
     <RoomHoldControl
       held={Boolean(hold.data)}
@@ -159,7 +147,6 @@ function RoomTaskConversation(props: ConversationPaneProps) {
     <ConversationPaneContent
       {...props}
       taskFooter={footer}
-      holdBanner={holdBanner}
       holdAction={holdAction}
       taskPanel={
         <RoomTaskPanel
@@ -314,7 +301,6 @@ function ConversationPaneContent({
   memberPanelProps,
   taskPanel,
   taskDialog,
-  holdBanner,
   holdAction,
   taskFooter,
 }: ConversationPaneProps & RoomTaskSlots) {
@@ -662,8 +648,6 @@ function ConversationPaneContent({
         onToggleChannelTools={onToggleChannelTools}
         onToggleToolCalls={onToggleToolCalls}
       />
-
-      {holdBanner}
 
       <Conversation.MessageList
         footerSlot={
