@@ -49,7 +49,7 @@ CSGCLAW_EXECUTION_MODE=read_only csgclaw serve
 - `never`：与 `ask` 相同，但提示会说明自动恢复已被禁用。
 - `auto`：旧行为，直接通知 Manager，由它自行继续，无需人工确认。
 
-暂停房间（participant work stop）或人工停止父任务会持久化房间/任务级 hold（`~/.csgclaw/tasks/holds.json`）。hold 生效期间，`plan`、`start`、`dispatch`、执行认领、恢复以及任务级恢复都会返回 `409 room_paused`；`POST .../tasks/{task_id}/resume` 或 `POST .../tasks/resume` 会清除 hold 并通知 Manager 继续。
+暂停房间（participant work stop）或人工停止父任务会持久化房间/任务级 hold（`~/.csgclaw/tasks/holds.json`）。hold 生效期间，`plan`、`start`、`dispatch`、执行认领、恢复以及任务级恢复都会返回 `409 room_paused`；`POST .../tasks/{task_id}/resume` 或 `POST .../tasks/resume` 会清除 hold 并通知 Manager 继续。Web UI 会把同一个 hold 显示为会话标题栏中的常驻暂停/恢复开关（仅在房间确实存在 hold 时出现），因此恢复暂停无需再走一次 participant work stop。
 
 ```sh
 CSGCLAW_RESUME_AFTER_RESTART=auto csgclaw serve
