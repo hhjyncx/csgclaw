@@ -159,6 +159,7 @@
 
 .interject-hint {
   display: inline-flex;
+  flex: 0 0 auto;
   align-self: flex-start;
   align-items: center;
   gap: 8px;
@@ -206,6 +207,34 @@
   line-height: 16px;
 }
 
+.interject-choice {
+  flex-shrink: 0;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--primary) 36%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 18px;
+}
+
+.interject-choice:hover {
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.interject-choice:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.interject-queued {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
 @keyframes interject-hint-in {
   from {
     opacity: 0;
@@ -215,4 +244,27 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+.interject-notice {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  margin: 0 var(--space-2) var(--space-2);
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--success, #22c55e) 34%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--success, #22c55e) 12%, transparent);
+  color: color-mix(in srgb, var(--success, #22c55e) 82%, var(--text-1));
+  font-size: var(--text-xs-size);
+  line-height: 1.4;
+  animation: interject-hint-in 160ms ease-out;
+}
+
+.interject-notice svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
 }

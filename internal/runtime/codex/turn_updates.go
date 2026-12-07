@@ -3,6 +3,7 @@ package codex
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"csgclaw/internal/agentengine/contract"
@@ -73,6 +74,11 @@ func (u *appServerTurnUpdates) flush(ctx context.Context, live *liveSession, wai
 		}
 		return
 	}
+	slog.Warn("codex turn steer rejected",
+		"thread_id", waiter.threadID,
+		"turn_id", turnID,
+		"error", diagnostics.Redact(err.Error()),
+	)
 	var rpcErr appServerRPCError
 	if errors.As(err, &rpcErr) && rpcErr.Code == appServerRPCMethodNotFound {
 		u.inputs.Ready = nil

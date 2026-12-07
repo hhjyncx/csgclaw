@@ -7,6 +7,7 @@ import {
   subscribeToComposerDraft,
 } from "@/shared/storage/composerDrafts";
 import { cloudResourceScope } from "@/models/cloudResourceScope";
+import { parseTurnProgress, progressActive } from "@/models/turnProgress";
 import { useCloudSendConsent } from "./useCloudSendConsent";
 import { withCloudAgentAvatars } from "@/models/cloudAgents";
 import { useConversationMessageSync } from "./useConversationMessageSync";
@@ -689,6 +690,29 @@ export function useConversationController({
     [selectedConversationID, workingParticipantsForRoom],
   );
   const workingParticipants = authoritativeWorkingParticipants;
+  // Sending while the agent is working is an explicit choice: interject into the
+  // running turn, or hold the message and send it as the next turn.
+  const [interjectChoice, setInterjectChoice] = useState<"interject" | "queue">("interject");
+  const [queuedSends, setQueuedSends] = useState<string[]>([]);
+  // Short-lived acknowledgement: an interjection must look different from a normal send.
+  const [interjectNotice, setInterjectNotice] = useState<"interjected" | "queued" | null>(null);
+  const interjectNoticeTimerRef = useRef<number | null>(null);
+  const showInterjectNotice = useCallback((kind: "interjected" | "queued") => {
+    setInterjectNotice(kind);
+    if (interjectNoticeTimerRef.current !== null) {
+      window.clearTimeout(interjectNoticeTimerRef.current);
+    }
+    interjectNoticeTimerRef.current = window.setTimeout(() => setInterjectNotice(null), 6000);
+  }, []);
+  const agentTurnActive = useMemo(
+    () =>
+      (selectedConversation?.messages ?? []).some((message) => {
+        const progress = parseTurnProgress(message);
+        return progress ? progressActive(progress) : false;
+      }),
+    [selectedConversation],
+  );
+  const conversationBusy = workingParticipants.length > 0 || agentTurnActive;
   const logAgent = useMemo(() => {
     if (!selectedConversation || !data?.current_user_id) {
       return null;
@@ -1281,6 +1305,17 @@ export function useConversationController({
     if (sendLocksRef.current[roomID]) {
       return;
     }
+    if (conversationBusy && interjectChoice === "queue") {
+      // Hold the message locally; it is delivered as its own turn once the agent is free.
+      const held = draftText.trim();
+      if (!held) {
+        return;
+      }
+      setQueuedSends((current) => [...current, held]);
+      showInterjectNotice("queued");
+      clearComposer(roomID);
+      return;
+    }
     sendLocksRef.current[roomID] = true;
     const pending = pendingClientMessagesRef.current[roomID];
     const clientMessage = pending?.fingerprint === fingerprint ? pending : { fingerprint, id: newClientMessageID() };
@@ -1296,7 +1331,7 @@ export function useConversationController({
     const releaseDraft = subscribeToComposerDraft(roomDraftKey, () => {});
     // A message sent while the room is running is an interjection: the runtime folds it into
     // the running turn when it can, otherwise the follow-up becomes its own turn afterwards.
-    const interjecting = workingParticipants.length > 0;
+    const interjecting = conversationBusy;
     try {
       const created = await sendMessageRequest(
         {
@@ -1324,6 +1359,9 @@ export function useConversationController({
         },
       );
       setBootstrapData((current) => appendMessageToData(current, roomID, created));
+      if (interjecting) {
+        showInterjectNotice("interjected");
+      }
       if (getComposerDraft(roomDraftKey) === roomDraftSnapshot) clearComposer(roomID);
       delete pendingClientMessagesRef.current[roomID];
       setComposerSendStatesByConversationId((current) => ({
@@ -1354,11 +1392,49 @@ export function useConversationController({
     }
   }
 
+  useEffect(() => {
+    if (conversationBusy || queuedSends.length === 0) {
+      return;
+    }
+    const pending = queuedSends;
+    setQueuedSends([]);
+    void sendInterjections(pending, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationBusy, queuedSends]);
+
   function stopSending(): void {
     if (!activeConversationId) {
       return;
     }
     sendAbortControllersRef.current[activeConversationId]?.abort();
+  }
+
+  /** Sends queued texts; interjection texts fold into the running turn when it can. */
+  async function sendInterjections(texts: string[], asInterjection = true): Promise<void> {
+    const roomID = activeConversation?.id;
+    const senderID = data?.current_user_id;
+    const pending = texts.map((text) => text.trim()).filter(Boolean);
+    if (!roomID || !senderID || pending.length === 0) {
+      return;
+    }
+    for (const content of pending) {
+      try {
+        const created = await sendMessageRequest({
+          room_id: roomID,
+          sender_id: senderID,
+          content,
+          resource_refs: [],
+          file_references: [],
+          client_message_id: newClientMessageID(),
+          locale,
+          metadata: asInterjection ? { interject: true, interject_at: new Date().toISOString() } : undefined,
+        });
+        setBootstrapData((current) => appendMessageToData(current, roomID, created));
+      } catch (err) {
+        setComposerError(messageSendFailure(err), roomID);
+        return;
+      }
+    }
   }
 
   function preserveMessagePosition(messageID: string) {
@@ -1871,6 +1947,14 @@ export function useConversationController({
 
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
+      if (event.ctrlKey || event.metaKey) {
+        const text = draftText.trim();
+        if (text && conversationBusy) {
+          clearComposer(activeConversationId);
+          void sendInterjections([text]);
+          return;
+        }
+      }
       sendMessage();
       return;
     }
@@ -2197,6 +2281,12 @@ export function useConversationController({
       onComposerCompositionEnd,
       cloudSendConfirmation: cloudConsent.dialog,
       onSendMessage: () => sendMessage(),
+      onSendInterjections: sendInterjections,
+      conversationBusy,
+      interjectChoice,
+      onInterjectChoiceChange: setInterjectChoice,
+      queuedSendCount: queuedSends.length,
+      interjectNotice,
       onRetrySend: () => sendMessage(),
       onStopSend: stopSending,
       composerError: (draftSegments.length ? cloudDisabledReason : "") || composerError,
