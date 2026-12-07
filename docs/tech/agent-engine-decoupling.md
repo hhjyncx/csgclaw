@@ -124,6 +124,20 @@ acknowledges the highest sequence it delivered to the model.
 Attachments, task instructions, notifications, control commands, and messages
 from other participants keep the queue path.
 
+## Agent deletion journal
+
+Deleting an Agent removes several kinds of state: the persisted Agent record,
+its Runtime and home directory, Runtime Extensions, memories, and turn files.
+`agents.Controller.Delete` writes an intent to `agent-deletions.json` (next to
+the Agent state file) before the first destructive step and clears it only after
+the Agent record has been persisted away.
+
+- A failed state write restores the in-memory record, so memory and disk never
+  disagree and the next attempt can retry.
+- `ReconcileDeletions` runs when the Agent service loads: an Agent that still
+  exists is deleted; one that is already gone only needs its leftover resources
+  removed. Either way the intent is cleared only after cleanup succeeds.
+
 ## Shared lifecycle
 
 Run holds an execution lease until Runtime cleanup finishes.

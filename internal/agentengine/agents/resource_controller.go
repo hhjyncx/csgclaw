@@ -692,6 +692,16 @@ func (f *Controller) Delete(ctx context.Context, agentID string) error {
 			return fmt.Errorf("archive the agent before deleting it")
 		}
 	}
+	canonicalID := strings.TrimSpace(agentID)
+	if selected, ok := f.Agent(canonicalID); ok {
+		canonicalID = selected.ID
+	}
+	// Record the intent first: if the process stops between the resource cleanup
+	// and the state write, startup resumes the deletion instead of resurrecting
+	// the Agent or leaving a shell record behind.
+	if err := f.BeginDeletion(ctx, canonicalID, identityActor(ctx)); err != nil {
+		return err
+	}
 	if f.extensions != nil {
 		if err := f.extensions.DeleteExtensions(ctx, agentID); err != nil {
 			return err
@@ -699,10 +709,6 @@ func (f *Controller) Delete(ctx context.Context, agentID string) error {
 	}
 	if f.interactions != nil {
 		f.interactions.Interrupt(agentID, "", "", true)
-	}
-	canonicalID := strings.TrimSpace(agentID)
-	if selected, ok := f.Agent(canonicalID); ok {
-		canonicalID = selected.ID
 	}
 	if err := f.DeleteRecord(ctx, agentID); err != nil {
 		return err

@@ -420,6 +420,13 @@ func NewControllerWithLLM(llmCfg config.LLMConfig, server config.ServerConfig, m
 	if err := svc.recoverWorkspaceSkillsTransactions(); err != nil {
 		return nil, fmt.Errorf("recover interrupted workspace skills transactions: %w", err)
 	}
+	svc.deletions = openDeletionJournal(statePath)
+	if err := svc.deletions.load(); err != nil {
+		slog.Warn("load Agent deletion journal", "error", err)
+	}
+	if err := svc.ReconcileDeletions(context.Background()); err != nil {
+		slog.Warn("reconcile Agent deletions", "error", err)
+	}
 	return svc, nil
 }
 
@@ -1865,6 +1872,12 @@ func (s *Controller) DeleteRecord(ctx context.Context, id string) (resultErr err
 	if err := s.removeAgentRuntime(ctx, existing, false); err != nil {
 		return err
 	}
+	// Capture the home path before the record goes away: the leftover check must
+	// not depend on a lookup that no longer resolves once the Agent is deleted.
+	home, homeErr := s.agentHomeDir(existing.ID)
+	if homeErr != nil {
+		home = ""
+	}
 	s.mu.RLock()
 	cleanup := s.agentResourceCleanup
 	memoryCleanup := s.memoryCleanup
@@ -1890,23 +1903,189 @@ func (s *Controller) DeleteRecord(ctx context.Context, id string) (resultErr err
 		s.mu.Unlock()
 		return fmt.Errorf("agent %q not found", id)
 	}
-	delete(s.agents, key)
-	s.clearRuntimeAvailabilityLocked(current.ID)
-	s.deleteRuntimeRecordLocked(current.RuntimeID)
+	// Keep the record and runtime bookkeeping so a failed state write cannot
+	// leave memory and disk disagreeing.
+	previousRuntime, hadRuntime := s.runtimeRecords[current.RuntimeID]
 	runtimeHome, err := s.sandboxRuntimeHome(current.ID)
 	if err != nil {
 		s.mu.Unlock()
 		return err
 	}
+	previousRuntimeImpl, hadRuntimeImpl := s.runtimes[runtimeHome]
+	delete(s.agents, key)
+	s.clearRuntimeAvailabilityLocked(current.ID)
+	s.deleteRuntimeRecordLocked(current.RuntimeID)
 	if rt := s.runtimes[runtimeHome]; rt != nil {
 		delete(s.runtimes, runtimeHome)
 	}
 	if err := s.saveLocked(); err != nil {
+		s.putAgentLocked(current.ID, current)
+		if hadRuntime {
+			s.runtimeRecords[current.RuntimeID] = previousRuntime
+		}
+		if hadRuntimeImpl {
+			s.runtimes[runtimeHome] = previousRuntimeImpl
+		}
 		s.mu.Unlock()
-		return err
+		return fmt.Errorf("persist Agent deletion: %w", err)
 	}
 	s.mu.Unlock()
+	s.recordDeletionOutcome(ctx, current.ID, home)
 	return nil
+}
+
+// recordDeletionOutcome clears the deletion intent only after the Agent home is
+// really gone. Runtime processes can hold files open on Windows, so a leftover
+// home keeps the intent and the next start retries instead of leaving orphan
+// files behind forever.
+func (s *Controller) recordDeletionOutcome(ctx context.Context, agentID, home string) {
+	if s.deletions == nil {
+		return
+	}
+	if s.pathExists(home) {
+		slog.Warn("Agent home remains after deletion; will retry on next start", "agent_id", agentID)
+		if err := s.deletions.put(deletionRecord{AgentID: agentID, ActorID: identityActor(ctx), RequestedAt: time.Now().UTC()}); err != nil {
+			slog.Warn("record Agent deletion retry", "agent_id", agentID, "error", err)
+		}
+		return
+	}
+	if err := s.deletions.remove(agentID); err != nil {
+		slog.Warn("remove Agent deletion journal record", "agent_id", agentID, "error", err)
+	}
+}
+
+func (s *Controller) agentHomeExists(agentID string) bool {
+	home, err := s.agentHomeDir(agentID)
+	if err != nil {
+		return false
+	}
+	return s.pathExists(home)
+}
+
+func (s *Controller) pathExists(path string) bool {
+	if path == "" {
+		return false
+	}
+	info, err := os.Lstat(path)
+	return err == nil && info.IsDir()
+}
+
+// BeginDeletion records that an Agent deletion has started. It must be called
+// before any destructive step so an interrupted deletion can be finished on
+// the next start instead of resurrecting the Agent or leaving a shell.
+func (s *Controller) BeginDeletion(ctx context.Context, agentID, actorID string) error {
+	if s.deletions == nil {
+		return nil
+	}
+	agentID = strings.TrimSpace(agentID)
+	if agentID == "" {
+		return fmt.Errorf("agent id is required")
+	}
+	if actorID == "" {
+		actorID = identityActor(ctx)
+	}
+	return s.deletions.put(deletionRecord{AgentID: agentID, ActorID: actorID, RequestedAt: time.Now().UTC()})
+}
+
+// PendingDeletions reports the Agent IDs whose deletion has not been confirmed.
+func (s *Controller) PendingDeletions() []string {
+	if s.deletions == nil {
+		return nil
+	}
+	records := s.deletions.list()
+	out := make([]string, 0, len(records))
+	for _, record := range records {
+		out = append(out, record.AgentID)
+	}
+	return out
+}
+
+// ReconcileDeletions finishes Agent deletions that were interrupted by a crash
+// or a failed state write. Missing Agents only need their leftover resources
+// removed, so a pending record never blocks startup.
+func (s *Controller) ReconcileDeletions(ctx context.Context) error {
+	if s.deletions == nil {
+		return nil
+	}
+	var errs []error
+	for _, record := range s.deletions.list() {
+		agentID := strings.TrimSpace(record.AgentID)
+		if agentID == "" {
+			continue
+		}
+		s.mu.RLock()
+		_, _, exists := s.agentByIDLocked(agentID)
+		s.mu.RUnlock()
+		var err error
+		if exists {
+			err = s.finishDeletion(ctx, agentID)
+		} else {
+			err = s.cleanupDeletedResources(ctx, agentID)
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("finish Agent deletion %q: %w", agentID, err))
+			continue
+		}
+		if s.agentHomeExists(agentID) {
+			slog.Warn("Agent home remains after deletion; will retry on next start", "agent_id", agentID)
+			continue
+		}
+		if err := s.deletions.remove(agentID); err != nil {
+			errs = append(errs, fmt.Errorf("clear Agent deletion %q: %w", agentID, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (s *Controller) finishDeletion(ctx context.Context, agentID string) error {
+	ctx, release, err := s.acquireAgentLifecycle(ctx, agentID)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if s.extensions != nil {
+		if err := s.extensions.DeleteExtensions(ctx, agentID); err != nil {
+			return err
+		}
+	}
+	if s.interactions != nil {
+		s.interactions.Interrupt(agentID, "", "", true)
+	}
+	if err := s.DeleteRecord(ctx, agentID); err != nil {
+		return err
+	}
+	s.cleanupDeletedFiles(agentID)
+	return nil
+}
+
+func (s *Controller) cleanupDeletedResources(ctx context.Context, agentID string) error {
+	if err := s.removeAgentRuntimeHomeOnly(ctx, agentID); err != nil {
+		return err
+	}
+	s.cleanupDeletedFiles(agentID)
+	return nil
+}
+
+func (s *Controller) removeAgentRuntimeHomeOnly(ctx context.Context, agentID string) error {
+	agentHome, err := s.agentHomeDir(agentID)
+	if err != nil {
+		return err
+	}
+	if err := removeAgentRuntimeHome(agentHome, false); err != nil {
+		return fmt.Errorf("%w: %v", ErrHomeCleanup, err)
+	}
+	return nil
+}
+
+func (s *Controller) cleanupDeletedFiles(agentID string) {
+	if s.files == nil {
+		return
+	}
+	canonicalID := strings.TrimSpace(agentID)
+	if selected, ok := s.Agent(canonicalID); ok {
+		canonicalID = selected.ID
+	}
+	s.files.DeleteAgent(canonicalID)
 }
 
 // removeAgentRuntime retires the old Adapter's files and process without
