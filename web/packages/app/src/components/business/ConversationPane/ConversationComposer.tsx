@@ -231,9 +231,7 @@ export const ConversationComposer = memo(function ConversationComposer({
     : stopTarget?.stopSending
       ? t("conversationWorkingStopSending")
       : sendLabel;
-  const placeholder = t(
-    busy ? "interjectPlaceholder" : textOnly ? "cloudChatPlaceholder" : "inputPlaceholder",
-  );
+  const placeholder = t(busy ? "interjectPlaceholder" : textOnly ? "cloudChatPlaceholder" : "inputPlaceholder");
   const actionSuggestions = useMemo(
     () => composerActionSuggestions(draftText, managerDirect),
     [draftText, managerDirect],

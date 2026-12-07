@@ -32,7 +32,7 @@ import {
   userDisplayName,
 } from "@/models/conversations";
 import { RoomTaskDialog, RoomTaskReference } from "../RoomTaskDialog";
-import { RoomHoldBanner, RoomPausePrompt, RoomTaskPanel } from "../RoomTaskPanel";
+import { RoomHoldBanner, RoomHoldControl, RoomTaskPanel } from "../RoomTaskPanel";
 import { RoomMembersPanel } from "@/components/business/RoomMembersPanel";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -51,6 +51,7 @@ type RoomTaskSlots = {
   taskPanel?: ReactNode;
   taskDialog?: ReactNode;
   holdBanner?: ReactNode;
+  holdAction?: ReactNode;
   taskFooter?: (message: IMMessage) => ReactNode;
 };
 export function ConversationPane(props: ConversationPaneProps) {
@@ -101,12 +102,17 @@ function RoomTaskConversation(props: ConversationPaneProps) {
         void resumeHold();
       }}
     />
-  ) : (
-    <RoomPausePrompt
-      pausing={pausingHold}
-      error={pausingHold ? "" : holdError}
+  ) : null;
+  const holdAction = (
+    <RoomHoldControl
+      held={Boolean(hold.data)}
+      busy={pausingHold || resumingHold}
       t={t}
-      onPause={() => {
+      onToggle={() => {
+        if (hold.data) {
+          void resumeHold();
+          return;
+        }
         void pauseHold();
       }}
     />
@@ -154,6 +160,7 @@ function RoomTaskConversation(props: ConversationPaneProps) {
       {...props}
       taskFooter={footer}
       holdBanner={holdBanner}
+      holdAction={holdAction}
       taskPanel={
         <RoomTaskPanel
           roomID={conversation.id}
@@ -307,6 +314,7 @@ function ConversationPaneContent({
   taskPanel,
   taskDialog,
   holdBanner,
+  holdAction,
   taskFooter,
 }: ConversationPaneProps & RoomTaskSlots) {
   const description = getConversationDescription(conversation, currentUserID, usersById, locale, t);
@@ -628,7 +636,14 @@ function ConversationPaneContent({
         currentUserID={currentUserID}
         usersById={usersById}
         description={description}
-        headerAccessory={conversation.cloud_agent ? undefined : tools.toolbar}
+        headerAccessory={
+          conversation.cloud_agent ? undefined : (
+            <>
+              {tools.toolbar}
+              {holdAction}
+            </>
+          )
+        }
         inviteActionLabel={inviteActionLabel}
         selectedMessageCount={selectedMessageCount}
         selectedVisibleMessageCount={visibleMessages.length}

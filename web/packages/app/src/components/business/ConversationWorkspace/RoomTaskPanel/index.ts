@@ -1,3 +1,3 @@
 export { RoomHoldBanner } from "./RoomHoldBanner";
-export { RoomPausePrompt } from "./RoomPausePrompt";
+export { RoomHoldControl } from "./RoomHoldControl";
 export { RoomTaskPanel } from "./RoomTaskPanel";
