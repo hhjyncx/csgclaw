@@ -625,10 +625,7 @@ func (s *Repository) saveLocked() error {
 	if err != nil {
 		return fmt.Errorf("encode agent state: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(s.state), 0o755); err != nil {
-		return fmt.Errorf("create state dir: %w", err)
-	}
-	if err := os.WriteFile(s.state, append(data, '\n'), 0o600); err != nil {
+	if err := writeFileAtomic(s.state, append(data, '\n'), 0o600); err != nil {
 		return fmt.Errorf("write agent state: %w", err)
 	}
 	return nil

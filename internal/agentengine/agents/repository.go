@@ -17,6 +17,8 @@ type Repository struct {
 	profileDefaults           AgentProfile
 	detectionResults          []ProfileDetectionResult
 	normalizeProfileReference func(AgentProfile) AgentProfile
+	// deletions journals Agent deletions that started but were not confirmed.
+	deletions *deletionJournal
 }
 
 // putAgentLocked changes parent state without replacing independently managed

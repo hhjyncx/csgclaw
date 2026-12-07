@@ -103,6 +103,41 @@ The Channel may submit a valid detached continuation through its normal ingress 
 It does not call the Runtime directly.
 The old Codex detached, Channel-binding and transcript APIs have been removed.
 
+## Follow-up input during a running turn
+
+A user message that arrives while the agent is already working for the same
+conversation no longer has to wait for a second turn. The built-in IM adapter
+gives the running turn a `contract.SteerBuffer` through the turn context; the
+runtime pulls buffered text through `contract.TurnInputUpdates` and
+acknowledges the highest sequence it delivered to the model.
+
+- `internal/channel/csgclaw/ingress`: `steerActive` pushes a human, text-only,
+  non-task follow-up into the active turn; `requeueSteered` re-enqueues anything
+  the runtime never acknowledged, so no message is lost.
+- `internal/channel/csgclaw/execution`: converts the buffer into
+  `TurnInputUpdates` on the turn context.
+- `internal/runtime/codex`: sends queued text with `turn/steer` and calls
+  `Ack(through)` on success. The ACP-based DSH runtime has no mid-turn input
+  method, so it never acknowledges and the follow-up runs as its own turn after
+  the current one finishes, which preserves the previous serialized behavior.
+
+Attachments, task instructions, notifications, control commands, and messages
+from other participants keep the queue path.
+
+## Agent deletion journal
+
+Deleting an Agent removes several kinds of state: the persisted Agent record,
+its Runtime and home directory, Runtime Extensions, memories, and turn files.
+`agents.Controller.Delete` writes an intent to `agent-deletions.json` (next to
+the Agent state file) before the first destructive step and clears it only after
+the Agent record has been persisted away.
+
+- A failed state write restores the in-memory record, so memory and disk never
+  disagree and the next attempt can retry.
+- `ReconcileDeletions` runs when the Agent service loads: an Agent that still
+  exists is deleted; one that is already gone only needs its leftover resources
+  removed. Either way the intent is cleared only after cleanup succeeds.
+
 ## Shared lifecycle
 
 Run holds an execution lease until Runtime cleanup finishes.
