@@ -504,3 +504,35 @@ func appServerPendingLen(client *appServerClient) int {
 	defer client.mu.Unlock()
 	return len(client.pending)
 }
+
+// deadlineUnsupportedWriter models a pipe that cannot carry write deadlines,
+// which is how Windows child-process pipes behave.
+type deadlineUnsupportedWriter struct {
+	buf       bytes.Buffer
+	deadlines int
+}
+
+func (w *deadlineUnsupportedWriter) Write(p []byte) (int, error) { return w.buf.Write(p) }
+
+func (w *deadlineUnsupportedWriter) SetWriteDeadline(time.Time) error {
+	w.deadlines++
+	return errors.New("file type does not support deadline")
+}
+
+func TestAppServerClientProbeWritesWhenDeadlinesAreUnsupported(t *testing.T) {
+	stdin := &deadlineUnsupportedWriter{}
+	client := newAppServerClient(stdin, slog.Default())
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	err := client.writeProbe(ctx, []byte(`{"id":1,"method":"probe"}`+"\n"))
+	if err != nil {
+		t.Fatalf("writeProbe: %v", err)
+	}
+	if stdin.deadlines != 1 {
+		t.Fatalf("deadline attempts = %d, want 1", stdin.deadlines)
+	}
+	if got := stdin.buf.String(); !strings.Contains(got, `"method":"probe"`) {
+		t.Fatalf("probe frame not written: %q", got)
+	}
+}

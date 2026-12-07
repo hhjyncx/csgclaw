@@ -175,6 +175,8 @@ resume_after_restart = "ask"   # ask（默认，人工确认） | auto（保留�
 3. 但唯一入口是 `internal/channel/csgclaw/execution/unread_updates.go:23 WithUnreadSignal`，条件是 `event.NotificationOnly`（"有未读消息"提示），**与用户输入无关**；会话 API（`internal/api/agent_sessions.go`）没有 steer 路由；前端只有"停止"（`web/packages/app/src/api/im.ts:263 stopParticipantWorkRequest`）。
 
 > 结论：能力"差一层 API + UI"，不是从零实现。
+>
+> 落地补充（2026-12-07 实测）：Windows 下 app-server 的 stdin 管道不支持写超时，`appServerClient.writeProbe` 里 `SetWriteDeadline` 直接返回 `file type does not support deadline`，导致 `turn/steer` 探针永远失败、插话静默丢弃。已在 `internal/runtime/codex/appserver_client.go` 改为"不支持 deadline 时退回普通写入"，并补 `appserver_client_test.go` 回归用例；修复后同一轮内可观察到第二条 `model upstream request`，rollout 中出现 `[Follow-up from …]`。
 
 ### 2.2 语义定义（先定清楚，避免把补充说明做成"插队"）
 
