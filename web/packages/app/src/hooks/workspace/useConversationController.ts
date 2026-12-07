@@ -1294,6 +1294,9 @@ export function useConversationController({
       [roomID]: { error: "", progress: attachments.length > 0 ? 0 : 100, status: "sending" },
     }));
     const releaseDraft = subscribeToComposerDraft(roomDraftKey, () => {});
+    // A message sent while the room is running is an interjection: the runtime folds it into
+    // the running turn when it can, otherwise the follow-up becomes its own turn afterwards.
+    const interjecting = workingParticipants.length > 0;
     try {
       const created = await sendMessageRequest(
         {
@@ -1305,6 +1308,7 @@ export function useConversationController({
           client_message_id: clientMessage.id,
           locale,
           attachments,
+          metadata: interjecting ? { interject: true, interject_at: new Date().toISOString() } : undefined,
         },
         {
           signal: abortController.signal,

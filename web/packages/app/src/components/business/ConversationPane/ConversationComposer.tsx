@@ -17,7 +17,7 @@ import type { SkillContinuation } from "@/models/slashCommands";
 import { WorkingTurnStatus } from "./WorkingTurnStatus";
 import { memo, useId, useMemo, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject, ReactNode } from "react";
-import { ArrowUp, Eraser, RotateCcw, Square, Undo2 } from "lucide-react";
+import { ArrowUp, Eraser, Keyboard, RotateCcw, Square, Undo2 } from "lucide-react";
 import { CLIProxyAuthControl } from "@/components/business/ProfileControls";
 import { ComposerDraftSaveNotice } from "@/components/business/ComposerDraftSaveNotice";
 import type { DocumentPreviewRequest } from "@/components/business/DocumentPreviewPanel";
@@ -198,18 +198,24 @@ export const ConversationComposer = memo(function ConversationComposer({
       ? stoppableParticipant
       : undefined;
   const stopping = Boolean(isSending || stopTarget);
+  // A draft typed while an agent is working is an interjection: it joins the running turn.
+  const interjecting = workingParticipants.length > 0 && canSend && !isSending && !resourcePicker.active;
   const sendLabel = isSending
     ? t("stopSending")
     : stopTarget
       ? t("conversationWorkingStopAria", { name: stopTarget.name })
-      : t("send");
+      : interjecting
+        ? t("interjectSendTooltip")
+        : t("send");
   const stopBusy = Boolean(stopTarget?.stopping || stopTarget?.stopSending);
   const actionTooltip = stopTarget?.stopping
     ? t("conversationWorkingStopping")
     : stopTarget?.stopSending
       ? t("conversationWorkingStopSending")
       : sendLabel;
-  const placeholder = t(textOnly ? "cloudChatPlaceholder" : "inputPlaceholder");
+  const placeholder = t(
+    workingParticipants.length > 0 ? "interjectPlaceholder" : textOnly ? "cloudChatPlaceholder" : "inputPlaceholder",
+  );
   const actionSuggestions = useMemo(
     () => composerActionSuggestions(draftText, managerDirect),
     [draftText, managerDirect],
@@ -254,6 +260,18 @@ export const ConversationComposer = memo(function ConversationComposer({
         />
       ) : null}
       {statusSlot}
+      {workingParticipants.length > 0 ? (
+        <div
+          className={conversationComposerStyles["interject-hint"]}
+          data-active={interjecting ? "true" : "false"}
+          role="note"
+        >
+          <Keyboard aria-hidden="true" />
+          <span className={conversationComposerStyles["interject-hint-badge"]}>{t("interjectBadge")}</span>
+          <span>{t("interjectHint")}</span>
+          <kbd className={conversationComposerStyles["interject-hint-key"]}>Enter</kbd>
+        </div>
+      ) : null}
       {workingParticipants.length > 0 ? (
         <ComposerWorkingIndicator
           participants={workingParticipants}
@@ -452,7 +470,9 @@ export const ConversationComposer = memo(function ConversationComposer({
               <span>
                 <Button
                   variant={stopping ? "danger" : "primary"}
-                  className={`composer-send-button ${conversationSendButtonStyles["composer-send-button"]}`}
+                  className={`composer-send-button ${conversationSendButtonStyles["composer-send-button"]}${
+                    interjecting ? ` ${conversationSendButtonStyles["composer-send-button-interject"]}` : ""
+                  }`}
                   aria-label={sendLabel}
                   disabled={isSending ? !onStopSend : stopTarget ? stopBusy : sendDisabled}
                   iconOnly

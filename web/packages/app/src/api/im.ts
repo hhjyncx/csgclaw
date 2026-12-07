@@ -22,6 +22,7 @@ export type SendMessagePayload = {
   client_message_id?: string;
   content: string;
   locale?: string;
+  metadata?: Record<string, unknown>;
   relates_to?: MessageRelation | null;
   room_id: string;
   sender_id: string;

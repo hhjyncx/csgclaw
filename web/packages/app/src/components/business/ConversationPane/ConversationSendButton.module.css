@@ -2,6 +2,22 @@
   transform: translateY(1px) scale(0.99);
 }
 
+/* Interjection: the draft will join the running turn instead of starting a new one. */
+.composer-send-button.composer-send-button-interject {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent);
+  animation: composer-interject-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes composer-interject-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 26%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent);
+  }
+}
+
 .composer-send-button:where(:not([data-csg-control])):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
