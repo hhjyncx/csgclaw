@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"csgclaw/internal/agentengine"
+	"csgclaw/internal/agentengine/contract"
 	"csgclaw/internal/channel"
 	"csgclaw/internal/channel/csgclaw/conv"
 	"csgclaw/internal/channel/csgclaw/execution"
@@ -47,6 +48,22 @@ type activeEvent struct {
 	cancel context.CancelFunc
 	unread chan struct{}
 	event  channel.Event
+	steer  *steerState
+}
+
+// steerState collects user messages that arrived while this turn was already
+// running, so the run can accept them as mid-turn input instead of queueing a
+// second turn. Messages a runtime never acknowledges are requeued as their own
+// turn when the running one finishes.
+type steerState struct {
+	buffer *contract.SteerBuffer
+	mu     sync.Mutex
+	events []steeredEvent
+}
+
+type steeredEvent struct {
+	event channel.Event
+	seq   uint64
 }
 
 type queuedEvent struct {
@@ -95,6 +112,9 @@ func (w *Worker) Submit(event channel.Event) error {
 	if w == nil {
 		return fmt.Errorf("binding worker is not running")
 	}
+	if w.steerActive(event) {
+		return nil
+	}
 	item, accepted, err := w.acceptAndEnqueue(event)
 	if err != nil {
 		return err
@@ -109,6 +129,118 @@ func (w *Worker) Submit(event channel.Event) error {
 		w.cancelConversation(item.conversationKey)
 	}
 	return nil
+}
+
+// steerActive delivers a follow-up user message into the turn that is already
+// running for the same conversation. It reports false when the event must take
+// the regular queue path instead.
+func (w *Worker) steerActive(event channel.Event) bool {
+	if !steerableEvent(event) {
+		return false
+	}
+	key, err := conv.ConversationKey(w.binding, event)
+	if err != nil {
+		return false
+	}
+	dedupeKey := eventDedupKey(event)
+	if dedupeKey == "" {
+		return false
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.stopped || w.seen.Has(dedupeKey) {
+		return false
+	}
+	if _, busy := w.queued[dedupeKey]; busy {
+		return false
+	}
+	if _, busy := w.processing[dedupeKey]; busy {
+		return false
+	}
+	turns := w.active[key]
+	if len(turns) != 1 {
+		return false
+	}
+	for _, turn := range turns {
+		if turn.steer == nil {
+			return false
+		}
+		seq := turn.steer.buffer.Push(steerText(event))
+		if seq == 0 {
+			return false
+		}
+		turn.steer.mu.Lock()
+		turn.steer.events = append(turn.steer.events, steeredEvent{event: event, seq: seq})
+		turn.steer.mu.Unlock()
+		w.latest[string(key)] = dedupeKey
+		slog.Info("built-in IM follow-up steered into the running turn",
+			"binding_id", w.binding.StableID(),
+			"conversation_key", string(key),
+			"message_id", event.MessageID,
+			"turn_id", execution.SourceTurnID(w.binding, event),
+			"phase", "binding_ingress",
+		)
+		return true
+	}
+	return false
+}
+
+// requeueSteered turns follow-up messages the runtime never acknowledged into
+// their own queued turn, so a runtime without mid-turn input support keeps the
+// existing serialized delivery.
+func (w *Worker) requeueSteered(turn activeEvent) {
+	if turn.steer == nil {
+		return
+	}
+	acked := turn.steer.buffer.Acked()
+	turn.steer.mu.Lock()
+	var pending []channel.Event
+	for _, steered := range turn.steer.events {
+		if steered.seq > acked {
+			pending = append(pending, steered.event)
+		}
+	}
+	turn.steer.mu.Unlock()
+	for _, event := range pending {
+		item, accepted, err := w.acceptAndEnqueue(event)
+		if err != nil || !accepted {
+			continue
+		}
+		if execution.Classify(event) == "reset" {
+			w.cancelConversation(item.conversationKey)
+		}
+	}
+}
+
+func steerableEvent(event channel.Event) bool {
+	if event.NotificationOnly || event.ContinuationOf != "" || strings.TrimSpace(event.TaskID) != "" || len(event.Attachments) > 0 {
+		return false
+	}
+	if strings.TrimSpace(event.Text) == "" {
+		return false
+	}
+	if event.Sender == nil || event.Sender.IsBot {
+		return false
+	}
+	return execution.Classify(event) == "run"
+}
+
+func steerText(event channel.Event) string {
+	text := strings.TrimSpace(event.Text)
+	if text == "" {
+		return ""
+	}
+	speaker := ""
+	if event.Sender != nil {
+		speaker = strings.TrimSpace(event.Sender.DisplayName)
+		if speaker == "" {
+			speaker = strings.TrimSpace(event.Sender.ID)
+		}
+	}
+	if speaker != "" {
+		return fmt.Sprintf("[Follow-up from %s while you were working]\n%s", speaker, text)
+	}
+	return "[Follow-up while you were working]\n" + text
 }
 
 func (w *Worker) Close(ctx context.Context) error {
@@ -223,7 +355,7 @@ func (w *Worker) handle(ctx context.Context, item queuedEvent) {
 		return
 	}
 	turnCtx, cancel := context.WithCancel(diagnostics.WithRecord(ctx, item.diagnostic))
-	turn := activeEvent{cancel: cancel}
+	turn := activeEvent{cancel: cancel, steer: &steerState{buffer: contract.NewSteerBuffer()}}
 	if item.event.NotificationOnly {
 		turn.unread = make(chan struct{}, 1)
 	}
@@ -235,7 +367,9 @@ func (w *Worker) handle(ctx context.Context, item queuedEvent) {
 	defer func() {
 		cancel()
 		w.clearActive(item.conversationKey, item.dedupeKey)
+		w.requeueSteered(turn)
 	}()
+	turnCtx = contract.WithSteerBuffer(turnCtx, turn.steer.buffer)
 	start := time.Now()
 	attrs := []any{"phase", "agent_turn", "binding_id", w.binding.StableID(), "participant_id", w.binding.ParticipantID, "agent_id", w.binding.AgentID, "room_id", item.event.RoomID, "task_id", item.event.TaskID, "attempt", item.event.TaskAttempt, "message_id", item.event.MessageID, "conversation_key", item.conversationKey}
 	if item.event.RoomManager {

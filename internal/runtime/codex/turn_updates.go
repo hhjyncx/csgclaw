@@ -68,6 +68,9 @@ func (u *appServerTurnUpdates) flush(ctx context.Context, live *liveSession, wai
 	diagnostics.From(ctx).Capture("runtime.turn_update", map[string]any{"through": through, "accepted": err == nil})
 	if err == nil {
 		u.through = through
+		if u.inputs.Ack != nil {
+			u.inputs.Ack(through)
+		}
 		return
 	}
 	var rpcErr appServerRPCError

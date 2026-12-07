@@ -11,7 +11,7 @@
 
 ## 实施状态（2026-12-07 更新）
 
-**问题 1 已实现并验证（后端 + Web 横幅）；问题 2、3 仍为方案稿。**
+**问题 1、2 已实现并验证；问题 3 的实现见 PR #4（`fix/agent-deletion-journal`）。**
 
 已完成（问题 1）：
 
@@ -513,6 +513,20 @@ cp bin/csgclaw.exe "$RUN/bin/"
 2. `docs/tech/patchability.md`：把"四条规则"与"影响面"表固化为"改动前先填表"的评审清单。
 3. 每个 PR 保持"单包 + 接线点"的 diff 形态，便于 cherry-pick / revert。
 
+
+## 实施状态（问题 2：执行中补充说明，2026-12-07）
+
+| 能力 | 状态 | 位置 |
+| --- | --- | --- |
+| 运行中把人类纯文本追问注入当前 turn | 已实现 | `internal/channel/csgclaw/ingress`（`steerActive`/`requeueSteered`） |
+| 运行时衔接 | 已实现 | `internal/channel/csgclaw/execution` 把 `SteerBuffer` 转成 `TurnInputUpdates` |
+| Codex 原生 `turn/steer` + 送达确认 | 已实现 | `internal/runtime/codex/turn_updates.go`（成功后 `Ack(through)`） |
+| DSH 等无中途输入能力的运行时 | 自动降级 | 未确认的追问在该 turn 结束后重新入队，保持串行投递 |
+| 附件/任务指令/通知/控制命令/其他参与者消息 | 保持原队列语义 | `steerableEvent` |
+| 独立 session API 的 steer 端点 | 未做 | 后续可选 |
+| UI 上"已作为补充说明发送"的提示 | 未做 | 后续可选 |
+
+验证：`go test ./internal/agentengine/contract ./internal/channel/csgclaw/... ./internal/runtime/codex -run 'Steer|TurnUpdates'`。
 
 ## 实施计划（建议拆 6 个 PR）
 
