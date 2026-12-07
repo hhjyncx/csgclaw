@@ -28,6 +28,7 @@ type Service struct {
 	events         map[string][]TaskEvent
 	approvals      map[string]map[string]*TaskApproval
 	presence       map[string]map[string]*TaskPresence
+	holds          map[string]Hold
 }
 
 type Option func(*Service)
@@ -128,6 +129,7 @@ func NewService(opts ...Option) *Service {
 		events:    make(map[string][]TaskEvent),
 		approvals: make(map[string]map[string]*TaskApproval),
 		presence:  make(map[string]map[string]*TaskPresence),
+		holds:     make(map[string]Hold),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -671,6 +673,11 @@ func (s *Service) loadStoreState() error {
 	if err != nil {
 		return err
 	}
+	holds, err := s.store.LoadHolds()
+	if err != nil {
+		return err
+	}
+	s.holds = holds
 	for _, snapshot := range snapshots {
 		root := cloneTask(snapshot.Root)
 		s.roots[root.ID] = &root

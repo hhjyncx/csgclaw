@@ -40,8 +40,12 @@ const (
 type Task struct {
 	// ParentID is a recursive relation, not a task type. Room orchestration
 	// currently exposes only one level of worker tasks below a manager task.
-	WaitingOnTaskID  string     `json:"waiting_on_task_id,omitempty"`
-	RecoveryRequired bool       `json:"recovery_required,omitempty"`
+	WaitingOnTaskID  string `json:"waiting_on_task_id,omitempty"`
+	RecoveryRequired bool   `json:"recovery_required,omitempty"`
+	// RecoveryReason states why a task needs a human decision after a restart:
+	// restart_interrupted (crash) or manual (a human stopped it).
+	RecoveryReason   string     `json:"recovery_reason,omitempty"`
+	InterruptedAt    *time.Time `json:"interrupted_at,omitempty"`
 	Attempt          int        `json:"attempt,omitempty"`
 	Review           string     `json:"review,omitempty"`
 	ReviewedBy       string     `json:"reviewed_by,omitempty"`
@@ -123,6 +127,31 @@ type TaskPresence struct {
 	Summary         string    `json:"summary,omitempty"`
 	LastHeartbeatAt time.Time `json:"last_heartbeat_at,omitempty"`
 	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+// Hold is a persisted human intent that keeps a room (or selected tasks) from
+// being scheduled again. It is the durable signal that separates "a human
+// stopped this" from "the process crashed while work was running"; restart
+// recovery reads it before waking the manager.
+type Hold struct {
+	Reason  string    `json:"reason"`             // "paused" | "stopped"
+	ActorID string    `json:"acted_by"`           // human participant id when known
+	TaskIDs []string  `json:"task_ids,omitempty"` // empty means the whole room
+	At      time.Time `json:"at"`
+}
+
+// Covers reports whether the hold applies to a task. An empty TaskIDs list
+// holds every task in the assignment.
+func (h Hold) Covers(taskID string) bool {
+	if len(h.TaskIDs) == 0 {
+		return true
+	}
+	for _, id := range h.TaskIDs {
+		if id == taskID {
+			return true
+		}
+	}
+	return false
 }
 
 type Snapshot struct {

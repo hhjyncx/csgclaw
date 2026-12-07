@@ -9,6 +9,26 @@
 | 2 | 执行中无法"补充说明" | 成立 | `turn/steer` 已实现但只挂在未读通知路径；没有 API/UI；IM 通道准入是 `Wait`（只会排队成新 turn） | P2 | ≈7 人日 |
 | 3 | 永久删除出现"复活"或"空壳记录" | 成立 | 先删运行时/扩展/资源/内存，最后才落盘；失败不回滚、无删除意图记录、启动不对账（默认路径写入已原子，自定义路径不是） | P0 | ≈4 人日 |
 
+## 实施状态（2026-12-07 更新）
+
+**问题 1 已实现并验证（后端 + Web 横幅）；问题 2、3 仍为方案稿。**
+
+已完成（问题 1）：
+
+| 层 | 文件 | 内容 |
+|---|---|---|
+| 数据 | `internal/taskcore/{model.go,holds.go,service.go,store.go}` | `Hold{Reason,ActorID,TaskIDs,At}` 落 `~/.csgclaw/tasks/holds.json`（原子写、跨重启）；`Task.RecoveryReason`/`InterruptedAt` |
+| 语义 | `internal/roomtask/{holds.go,recovery.go,service.go,projection.go}` | 人类停止/暂停 → 持久 Hold；重启按 `auto/ask/never` 分流；`ask`(产品默认) 只标 `restart_interrupted` + `task.attention`，不产生 feedback、不唤醒 manager；hold 期间 Plan/Start/Dispatch/claim/ResolveRecovery 全部返回 `ErrRoomHeld` |
+| API | `internal/api/{room_task_holds.go,room_task_control.go,room_tasks.go,router.go,participant_work.go}` | `GET|POST /rooms/{id}/tasks/hold`、`POST /rooms/{id}/tasks/resume`、`POST /rooms/{id}/tasks/{task_id}/hold|resume`；409 `room_paused`；agent 调用 hold/resume 直接 403；自动暂停时顺带写 paused hold |
+| 配置 | `internal/config/restart_recovery.go` | `CSGCLAW_RESUME_AFTER_RESTART=auto|ask|never`（默认 `ask`），无配置文件字段变更 |
+| 前端 | `web/packages/app/src/{api/tasks.ts,components/business/ConversationWorkspace/{useRoomTasks.ts,RoomTaskPanel/*,ConversationPane/ConversationPane.tsx},shared/i18n/messages.ts}` | 房间任务面板顶部"已由人工暂停"横幅 + 「恢复」按钮 + 失败提示；3s 轮询 hold 状态 |
+
+验证：`go build ./...`、`go test ./internal/taskcore ./internal/roomtask`、`go test ./internal/config -run ResumeAfterRestart`、`go test ./internal/api -run 'RoomTask|StopParticipant|ParticipantWork|RecoverRoom'`、`npx tsc --noEmit`、`npx vitest run RoomTaskPanel`（6 个用例）、`npx eslint` 全绿；本机实测 `POST /tasks/hold` → `holds.json` 落盘 → `POST /tasks/resume` → 文件删除，`X-CSGClaw-Caller-Agent` 调用被 403 拒绝。
+
+未覆盖：真实"in_progress 任务跨重启"的端到端演练需要协作房间里有运行中的子任务，本机无可用 codex 登录态，故用 `roomtask` 服务级测试（同一 store 重建 Service 模拟重启）覆盖；问题 2/3 未动代码。
+
+---
+
 > 落地形态：每个修复只动 **1 个包 + 1 个接线点**；本地按"分层重建"部署、失败可单层回滚，见「本地开发与部署」一章。建议把 **PR-0（dev-loop + 影响面清单）** 作为第一个 PR 合入，后续 PR 都按单包形态提交。
 
 

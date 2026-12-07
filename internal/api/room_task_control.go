@@ -79,6 +79,10 @@ func (h *Handler) handleRoomTaskRecover(w http.ResponseWriter, r *http.Request) 
 	if !h.requireRoomManager(w, r) {
 		return
 	}
+	if hold, held := h.roomTaskSvc.HoldInfo(pathValue(r, "id")); held {
+		writeRoomHeld(w, hold)
+		return
+	}
 	var req struct {
 		Attempt    int    `json:"attempt"`
 		Assessment string `json:"assessment"`
@@ -113,7 +117,12 @@ func (h *Handler) handleRoomTaskStop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	room, id := pathValue(r, "id"), pathValue(r, "task_id")
-	if err := h.roomTaskSvc.RequestStop(room, id); err != nil {
+	actor := ""
+	if strings.TrimSpace(r.Header.Get("X-CSGClaw-Caller-Agent")) == "" {
+		// A human stop is persisted as a hold so a restart cannot resume it.
+		actor = "human"
+	}
+	if err := h.roomTaskSvc.RequestStop(room, id, actor); err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}

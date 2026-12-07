@@ -41,6 +41,20 @@ Agent 尚无 MCP 配置快照时，会导入旧原生配置，并转换超时单
 CSGCLAW_EXECUTION_MODE=read_only csgclaw serve
 ```
 
+## 房间任务重启恢复
+
+在 CSGClaw server 进程上设置 `CSGCLAW_RESUME_AFTER_RESTART`，决定进程停止时正在运行的协作房间任务如何处理：
+
+- `ask`（默认）：被打断的任务被置为需要恢复（`recovery_reason=restart_interrupted`），房间内写入一条不会唤醒 Manager 的 `task.attention` 提示，**不**唤醒 Manager。必须由人工在 Web UI 或 `POST /api/v1/rooms/{id}/tasks/resume` 恢复房间后，Manager 才能恢复或继续派发。
+- `never`：与 `ask` 相同，但提示会说明自动恢复已被禁用。
+- `auto`：旧行为，直接通知 Manager，由它自行继续，无需人工确认。
+
+暂停房间（participant work stop）或人工停止父任务会持久化房间/任务级 hold（`~/.csgclaw/tasks/holds.json`）。hold 生效期间，`plan`、`start`、`dispatch`、执行认领、恢复以及任务级恢复都会返回 `409 room_paused`；`POST .../tasks/{task_id}/resume` 或 `POST .../tasks/resume` 会清除 hold 并通知 Manager 继续。
+
+```sh
+CSGCLAW_RESUME_AFTER_RESTART=auto csgclaw serve
+```
+
 ### 模型推理能力
 
 推理选项按所选模型的能力生成，并通过服务商目录中的 `reasoning_efforts` 字段下发。

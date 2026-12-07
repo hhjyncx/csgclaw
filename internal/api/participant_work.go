@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"csgclaw/internal/apitypes"
+	"csgclaw/internal/roomtask"
 	"csgclaw/internal/worklease"
 )
 
@@ -214,6 +216,14 @@ func (h *Handler) stopParticipantWork(w http.ResponseWriter, r *http.Request) {
 		if err := h.im.PauseAutonomousRoom(request.RoomID, pauseSource); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
+		}
+		// Persist the pause as a room hold so a restart asks the human instead
+		// of letting the manager resume stopped work on its own.
+		if h.roomTaskSvc != nil {
+			if err := h.roomTaskSvc.HoldRoom(request.RoomID, roomtask.HoldReasonPaused, "human"); err != nil {
+				// The stop already took effect; a failed hold must not undo it.
+				slog.Warn("room hold after autonomous pause failed", "room_id", request.RoomID, "error", err)
+			}
 		}
 	}
 	writeJSON(w, http.StatusAccepted, response)

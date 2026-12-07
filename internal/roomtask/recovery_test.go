@@ -138,7 +138,7 @@ func TestRoomStopWaitsForExactAttemptAndPreservesResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustUpdate(t, s, dev.ID, "dev", taskcore.StatusInProgress, "", "")
-	if err := s.RequestStop("room-a", root.ID); err != nil {
+	if err := s.RequestStop("room-a", root.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.Get("room-a", qa.ID); got.Status != taskcore.StatusCancelled {
