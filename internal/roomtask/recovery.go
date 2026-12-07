@@ -10,7 +10,19 @@ import (
 
 // RequestStop revokes work not yet claimed. Running work remains running until
 // the execution controller confirms its exact attempt stopped (or it reports).
-func (s *Service) RequestStop(room, id string) error {
+//
+// actorID is the human who asked to stop. A non-empty actor records a durable
+// hold first, so a restart cannot silently turn the stop into "recover and
+// continue"; agent-initiated stops keep the legacy behavior.
+func (s *Service) RequestStop(room, id, actorID string) error {
+	actorID = strings.TrimSpace(actorID)
+	if actorID != "" {
+		if task, ok := s.Get(room, id); ok && !Terminal(task.Status) && task.Status != taskcore.StatusStopping {
+			if err := s.HoldTask(room, id, HoldReasonStopped, actorID); err != nil {
+				return err
+			}
+		}
+	}
 	return s.change(room, id, func(r Roster, a *taskcore.Snapshot, _ func() (string, error)) error {
 		if a.Root.ID != id {
 			return fmt.Errorf("stop requires a parent task")
@@ -72,6 +84,10 @@ func (s *Service) ReplayDeliveries(rooms []string) error {
 func (s *Service) recoverUnfinished() (map[string]bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	policy := ResumeAfterRestartAuto
+	if s.resumePolicy != "" {
+		policy = normalizeResumePolicy(s.resumePolicy)
+	}
 	rooms := map[string]bool{}
 	for _, root := range s.List("") {
 		if root.ParentID != "" || Terminal(root.Status) {
@@ -81,26 +97,47 @@ func (s *Service) recoverUnfinished() (map[string]bool, error) {
 		if err != nil {
 			continue
 		}
+		hold, held := s.core.Hold(taskcore.AssignmentTypeRoom, root.RoomID)
 		if err := s.core.Mutate(root.ID, func(a *taskcore.Snapshot, _ func() (string, error)) error {
+			auto := !held && policy == ResumeAfterRestartAuto
 			// Older versions queued goals behind the oldest parent in the room.
-			if a.Root.Status == taskcore.StatusQueued {
+			// Only the legacy (auto) policy normalizes them without asking.
+			if a.Root.Status == taskcore.StatusQueued && auto {
 				a.Root.Status, a.Root.UpdatedAt = taskcore.StatusAssigned, time.Now().UTC()
 				feedback(a, r, &a.Root, "Review this goal and explicitly dispatch ready work independently of other room goals.")
 			}
 			for i := range a.Children {
 				c := &a.Children[i]
 				// A legacy wait for another task has no outstanding execution to replay.
-				if c.Status == taskcore.StatusBlocked && c.WaitingOnTaskID != "" && !c.RecoveryRequired && a.Root.Status != taskcore.StatusStopping {
+				if auto && c.Status == taskcore.StatusBlocked && c.WaitingOnTaskID != "" && !c.RecoveryRequired && a.Root.Status != taskcore.StatusStopping {
 					c.Status, c.WaitingOnTaskID, c.Error, c.UpdatedAt = taskcore.StatusPending, "", "", time.Now().UTC()
 					feedback(a, r, c, c.ID+": previous worker capacity wait cleared; check dependencies and explicitly dispatch if appropriate")
 				}
 				if !running(*c) {
 					continue
 				}
+				now := time.Now().UTC()
 				c.Status, c.RecoveryRequired = taskcore.StatusBlocked, true
-				c.Error = "service restarted; verify the previous execution and saved artifacts before resuming"
-				c.UpdatedAt = time.Now().UTC()
-				feedback(a, r, c, c.ID+": "+c.Error)
+				c.InterruptedAt = &now
+				c.UpdatedAt = now
+				switch {
+				case held && hold.Covers(c.ID):
+					c.RecoveryReason = RecoveryReasonManual
+					c.Error = "a human stopped this task before the restart; a human must resume the room before it can continue"
+					attention(a, c, c.ID+": "+c.Error)
+				case policy == ResumeAfterRestartAuto:
+					c.RecoveryReason = ""
+					c.Error = "service restarted; verify the previous execution and saved artifacts before resuming"
+					feedback(a, r, c, c.ID+": "+c.Error)
+				case policy == ResumeAfterRestartNever:
+					c.RecoveryReason = RecoveryReasonRestart
+					c.Error = "service restarted; automatic recovery is disabled, a human must resume the room explicitly"
+					attention(a, c, c.ID+": "+c.Error)
+				default:
+					c.RecoveryReason = RecoveryReasonRestart
+					c.Error = "service restarted while this task was running; a human must resume the room before the manager recovers it"
+					attention(a, c, c.ID+": "+c.Error)
+				}
 			}
 			return nil
 		}); err != nil {
@@ -114,6 +151,9 @@ func (s *Service) recoverUnfinished() (map[string]bool, error) {
 }
 
 func (s *Service) ResolveRecovery(room, id string, attempt int, assessment string) error {
+	if hold, ok := s.heldTask(room, id); ok {
+		return heldError(hold)
+	}
 	return s.change(room, id, func(r Roster, a *taskcore.Snapshot, _ func() (string, error)) error {
 		c := child(a, id)
 		if c == nil || c.Attempt != attempt || attempt < 1 || strings.TrimSpace(assessment) == "" {

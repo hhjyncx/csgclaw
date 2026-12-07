@@ -2,6 +2,7 @@ package api
 
 import (
 	"csgclaw/internal/apitypes"
+	"csgclaw/internal/config"
 	"csgclaw/internal/diagnostics"
 	"csgclaw/internal/im"
 	"csgclaw/internal/roomtask"
@@ -30,6 +31,7 @@ func (h *Handler) SetRoomTaskCore(core *taskcore.Service) {
 		return
 	}
 	h.roomTaskSvc = roomtask.NewService(core, h.roomSchedulingContext, h.deliverRoomTaskProjection)
+	h.roomTaskSvc.SetResumeAfterRestart(config.ResumeAfterRestart())
 	h.autonomousTasks = roomtask.NewAutonomousService(core, h.publishAutonomousTaskNotice)
 	if h.im != nil {
 		h.im.SetAutonomousTaskThreadResolver(core.AutonomousTaskThread)
@@ -48,7 +50,7 @@ func (h *Handler) endRoomWorkerTurn(end roomtask.WorkerTurnEnd) error {
 }
 
 func (h *Handler) deliverRoomTaskProjection(p roomtask.Projection) error {
-	if p.Kind == "task_reported" || p.Kind == "task_planned" || p.Kind == "task_plan_updated" {
+	if p.Kind == "task_reported" || p.Kind == "task_planned" || p.Kind == "task_plan_updated" || p.Kind == "task_attention" {
 		_, err := h.im.DeliverMessage(im.DeliverMessageRequest{RoomID: p.RoomID, SenderID: h.resolveCSGClawParticipantUserID(p.SenderID), MessageID: p.ID, Content: p.Content, Metadata: taskmeta.Set(map[string]any{"csgclaw": map[string]any{"delivery_kind": p.Kind}}, p.TaskID, p.Attempt)})
 		return err
 	}

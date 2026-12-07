@@ -21,6 +21,8 @@ const (
 	EventPlanned    = "task.planned"
 	EventExtended   = "task.plan_extended"
 	EventReviewed   = "task.reviewed"
+	// EventAttention is a non-waking notice to the room (delivery) audience.
+	EventAttention = "task.attention"
 )
 
 type Roster struct {
@@ -44,6 +46,9 @@ type Service struct {
 	roster       func(string) (Roster, bool)
 	send         func(Projection) error
 	closingRooms map[string]bool
+	// resumePolicy is the restart policy: "auto" (legacy), "ask" or "never".
+	// The zero value keeps the historical behavior for library callers.
+	resumePolicy string
 }
 
 func NewService(core *taskcore.Service, roster func(string) (Roster, bool), send func(Projection) error) *Service {
@@ -249,6 +254,9 @@ func (s *Service) BeginRoomDeletion(room string) (func(), error) {
 }
 
 func (s *Service) Plan(room, id, summary string, items []PlanItem, autoStart bool) error {
+	if hold, ok := s.heldTask(room, id); ok {
+		return heldError(hold)
+	}
 	return s.change(room, id, func(r Roster, a *taskcore.Snapshot, allocate func() (string, error)) error {
 		if a.Root.ID != id || Terminal(a.Root.Status) || a.Root.Status == taskcore.StatusStopping {
 			return fmt.Errorf("only a manager parent task can be planned")
@@ -287,6 +295,9 @@ func (s *Service) Plan(room, id, summary string, items []PlanItem, autoStart boo
 
 // Start activates a planned parent. Only explicit Manager Dispatch starts workers.
 func (s *Service) Start(room, id string) error {
+	if hold, ok := s.heldTask(room, id); ok {
+		return heldError(hold)
+	}
 	return s.change(room, id, func(r Roster, a *taskcore.Snapshot, _ func() (string, error)) error {
 		if a.Root.ID != id || Terminal(a.Root.Status) || a.Root.Status == taskcore.StatusStopping || len(a.Children) == 0 {
 			return fmt.Errorf("a planned parent is required")
@@ -327,6 +338,9 @@ func running(t taskcore.Task) bool {
 
 // Dispatch is a Manager decision. A dependency becoming ready never calls it.
 func (s *Service) Dispatch(room, id, assignee string) error {
+	if hold, ok := s.heldTask(room, id); ok {
+		return heldError(hold)
+	}
 	return s.change(room, id, func(r Roster, a *taskcore.Snapshot, _ func() (string, error)) error {
 		t := child(a, id)
 		if t == nil || t.ParentID != a.Root.ID {
@@ -377,6 +391,11 @@ func (s *Service) Update(room, id, actor, status, result, reason string) (taskco
 	return s.UpdateExecution(room, id, actor, status, result, reason, t.Attempt)
 }
 func (s *Service) UpdateExecution(room, id, actor, status, result, reason string, attempt int) (taskcore.Task, error) {
+	if status == taskcore.StatusInProgress {
+		if hold, ok := s.heldTask(room, id); ok {
+			return taskcore.Task{}, heldError(hold)
+		}
+	}
 	if status == taskcore.StatusCompleted {
 		status = taskcore.StatusReview
 	}

@@ -65,6 +65,9 @@ func (s *Service) projection(root taskcore.Task, e taskcore.TaskEvent, r Roster)
 	case EventExtended:
 		p.Kind, p.TargetID = "task_plan_updated", ""
 		p.Content = "已补充子任务：" + e.Summary
+	case EventAttention:
+		p.Kind, p.TargetID = "task_attention", ""
+		p.Content = e.Summary
 	case EventReported:
 		if root.ReportStatus == "delivered" {
 			return p, false

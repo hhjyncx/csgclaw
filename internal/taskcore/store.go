@@ -26,6 +26,8 @@ type Store struct {
 	root    string
 	taskIDs *TaskIDAllocator
 	locks   sync.Map
+	// holdsMu serializes rewrites of the room hold file.
+	holdsMu sync.Mutex
 }
 
 // taskRecord is the durable transaction boundary. Tasks are peers in one flat

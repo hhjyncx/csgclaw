@@ -4,6 +4,7 @@ import { Button } from "@/components/ui";
 import { RoomTaskBoard } from "./RoomTaskBoard";
 import type { AgentLike } from "@/models/agents";
 import type { TranslateFn, UsersById } from "@/models/conversations";
+import type { RoomHold } from "@/api/tasks";
 import { roomTaskGroups, roomTaskState } from "@/models/roomTasks";
 import { agentNameLookup } from "@/models/taskBoard";
 import type { WorkspaceTask } from "@/models/tasks";
@@ -17,6 +18,10 @@ type RoomTaskPanelProps = {
   loading: boolean;
   error: string;
   refreshing?: boolean;
+  hold?: RoomHold | null;
+  holdError?: string;
+  resumingHold?: boolean;
+  onResumeHold?: () => void;
   agents?: readonly AgentLike[];
   usersById?: UsersById;
   locale?: string;
@@ -31,6 +36,10 @@ export function RoomTaskPanel({
   loading,
   error,
   refreshing = false,
+  hold = null,
+  holdError = "",
+  resumingHold = false,
+  onResumeHold,
   agents = EMPTY_AGENTS,
   usersById,
   locale,
@@ -58,6 +67,35 @@ export function RoomTaskPanel({
             {t("tasksRefreshShort")}
           </Button>
         </header>
+        {hold ? (
+          <section className={styles.hold} aria-label={t("roomHoldTitle")}>
+            <div className={styles.holdText}>
+              <strong>{t("roomHoldTitle")}</strong>
+              <span>{hold.reason === "stopped" ? t("roomHoldStoppedHint") : t("roomHoldPausedHint")}</span>
+              {hold.at ? (
+                <time dateTime={hold.at}>
+                  {t("roomHoldSince")} {new Date(hold.at).toLocaleString(locale)}
+                </time>
+              ) : null}
+            </div>
+            {onResumeHold ? (
+              <Button
+                variant="secondaryGray"
+                size="sm"
+                disabled={resumingHold}
+                onClick={onResumeHold}
+                aria-label={t("roomHoldResume")}
+              >
+                {resumingHold ? t("roomHoldResuming") : t("roomHoldResume")}
+              </Button>
+            ) : null}
+          </section>
+        ) : null}
+        {holdError ? (
+          <p className={styles.message} role="alert">
+            {t("roomHoldResumeFailed")} {holdError}
+          </p>
+        ) : null}
         {loading ? (
           <p className={styles.message} role="status">
             {t("roomPlanLoading")}

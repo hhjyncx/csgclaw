@@ -41,6 +41,20 @@ An unset or empty value uses `standard`. Invalid values fail server startup. Thi
 CSGCLAW_EXECUTION_MODE=read_only csgclaw serve
 ```
 
+## Room Task Restart Recovery
+
+Set `CSGCLAW_RESUME_AFTER_RESTART` on the CSGClaw server process to decide what happens to collaboration-room tasks that were running when the process stopped:
+
+- `ask` (default): interrupted tasks are parked as recovery-required with `recovery_reason=restart_interrupted`, a non-waking `task.attention` notice is written to the room, and the Manager is **not** woken. A human must resume the room (Web UI or `POST /api/v1/rooms/{id}/tasks/resume`) before the Manager can recover or dispatch.
+- `never`: same as `ask`, but the notice states that automatic recovery is disabled.
+- `auto`: legacy behavior; the Manager is notified and may continue without a human decision.
+
+Pausing a room (`participant work stop`) or a human stopping a parent task persists a room/task hold under `~/.csgclaw/tasks/holds.json`. While a hold is in force, `plan`, `start`, `dispatch`, execution claim, recovery and task-level resume are rejected with a `409 room_paused` error; `POST .../tasks/{task_id}/resume` or `POST .../tasks/resume` clears it and tells the Manager to continue.
+
+```sh
+CSGCLAW_RESUME_AFTER_RESTART=auto csgclaw serve
+```
+
 ### Model reasoning capabilities
 
 Reasoning choices are derived from the selected model's capabilities and exposed in the provider catalog as `reasoning_efforts`.

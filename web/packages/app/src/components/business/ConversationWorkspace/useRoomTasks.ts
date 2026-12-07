@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchRoomTasks, fetchRoomTaskEvents } from "@/api/tasks";
+import { fetchRoomHold, fetchRoomTasks, fetchRoomTaskEvents } from "@/api/tasks";
 import { isOnDemandConversation, type IMConversation } from "@/models/conversations";
 
 export function useRoomTasks(conversation: IMConversation) {
@@ -37,5 +37,17 @@ export function useRoomTaskEvents(roomID: string, taskID: string) {
     enabled: Boolean(taskID),
     refetchInterval: 3000,
     refetchIntervalInBackground: false,
+  });
+}
+
+export function useRoomHold(conversation: IMConversation) {
+  const enabled = isOnDemandConversation(conversation) && !conversation.is_direct;
+  return useQuery({
+    queryKey: ["workspace", "room-tasks-hold", conversation.id],
+    queryFn: ({ signal }) => fetchRoomHold(conversation.id, signal),
+    enabled,
+    refetchInterval: 3000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 }
