@@ -119,6 +119,23 @@
   color: var(--warning-text);
 }
 
+.pausePrompt {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 var(--space-4);
+  padding: 2px var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: var(--text-xs-size);
+}
+
+.pausePrompt:hover {
+  border-color: var(--border);
+}
+
 .holdBannerIcon {
   flex-shrink: 0;
 }

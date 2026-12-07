@@ -1,4 +1,4 @@
-import { parseTurnProgress } from "@/models/turnProgress";
+import { parseTurnProgress, progressActive } from "@/models/turnProgress";
 import { conversationCompacting } from "@/models/contextCompaction";
 import { conversationMemoryAgent } from "@/components/business/ConversationPane/useConversationMemory";
 import { CloudPrivacyDialog } from "@/components/business/CloudPrivacyDialog";
@@ -32,13 +32,13 @@ import {
   userDisplayName,
 } from "@/models/conversations";
 import { RoomTaskDialog, RoomTaskReference } from "../RoomTaskDialog";
-import { RoomHoldBanner, RoomTaskPanel } from "../RoomTaskPanel";
+import { RoomHoldBanner, RoomPausePrompt, RoomTaskPanel } from "../RoomTaskPanel";
 import { RoomMembersPanel } from "@/components/business/RoomMembersPanel";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { type IMMessage } from "@/models/conversations";
 import { roomTaskParent, roomTaskMessageAnchors } from "@/models/roomTasks";
-import { resumeRoomTasks } from "@/api/tasks";
+import { holdRoomTasks, resumeRoomTasks } from "@/api/tasks";
 import { localizeAPIError } from "@/shared/i18n";
 import { useRoomHold, useRoomTasks } from "../useRoomTasks";
 import {
@@ -64,7 +64,20 @@ function RoomTaskConversation(props: ConversationPaneProps) {
   const query = useRoomTasks(conversation);
   const hold = useRoomHold(conversation);
   const [resumingHold, setResumingHold] = useState(false);
+  const [pausingHold, setPausingHold] = useState(false);
   const [holdError, setHoldError] = useState("");
+  const pauseHold = async () => {
+    setPausingHold(true);
+    setHoldError("");
+    try {
+      await holdRoomTasks(conversation.id, "paused");
+      await Promise.all([hold.refetch(), query.refetch()]);
+    } catch (error) {
+      setHoldError(errorMessage(error));
+    } finally {
+      setPausingHold(false);
+    }
+  };
   const resumeHold = async () => {
     setResumingHold(true);
     setHoldError("");
@@ -88,7 +101,16 @@ function RoomTaskConversation(props: ConversationPaneProps) {
         void resumeHold();
       }}
     />
-  ) : null;
+  ) : (
+    <RoomPausePrompt
+      pausing={pausingHold}
+      error={pausingHold ? "" : holdError}
+      t={t}
+      onPause={() => {
+        void pauseHold();
+      }}
+    />
+  );
   const [params, setParams] = useSearchParams();
   const selected = params.get("task") ?? "";
   const trigger = useRef<HTMLElement | null>(null);
@@ -245,6 +267,10 @@ function ConversationPaneContent({
   onComposerCompositionStart,
   onComposerCompositionEnd,
   onSendMessage,
+  conversationBusy,
+  interjectChoice,
+  onInterjectChoiceChange,
+  queuedSendCount,
   cloudSendConfirmation,
   onRetrySend,
   onStopSend,
@@ -326,6 +352,16 @@ function ConversationPaneContent({
   const workingParticipantsWithActivity = useMemo(
     () => conversationWorkingParticipantsWithActivity(workingParticipants, activityAgents, activityEntries, t),
     [activityAgents, activityEntries, workingParticipants, t],
+  );
+  // Direct chats do not hold a work lease, so the composer also derives "busy" from the
+  // running turn progress to keep the interject affordance truthful.
+  const activeTurnProgress = useMemo(
+    () =>
+      conversation.messages.some((message) => {
+        const progress = parseTurnProgress(message);
+        return Boolean(progress && progressActive(progress));
+      }),
+    [conversation.messages],
   );
   const cloudAgentUserID = conversation.cloud_agent?.user_id;
   const pendingCloudReply =
@@ -671,6 +707,7 @@ function ConversationPaneContent({
         composerDisabled={composerDisabled}
         composerDisabledReason={compacting ? t("contextCompacting") : composerDisabledReason}
         composerError={composerError}
+        agentBusy={activeTurnProgress}
         managerDirect={managerDirect}
         onRetrySaveDraft={onRetrySaveDraft}
         onDismissDraftSaveError={onDismissDraftSaveError}
@@ -719,6 +756,10 @@ function ConversationPaneContent({
         onPreviewAttachment={handlePreviewAttachment}
         onRetrySend={onRetrySend}
         onSendMessage={onSendMessage}
+        conversationBusy={conversationBusy}
+        interjectChoice={interjectChoice}
+        onInterjectChoiceChange={onInterjectChoiceChange}
+        queuedSendCount={queuedSendCount}
         onStopSend={onStopSend}
         onUndoRemoveAttachment={onUndoRemoveAttachment}
         onStopWorkingTurn={onStopWorkingTurn}
