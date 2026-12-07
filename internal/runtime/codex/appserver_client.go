@@ -366,7 +366,15 @@ func (c *appServerClient) writeProbe(ctx context.Context, data []byte) error {
 		return fmt.Errorf("codex app-server probe requires a deadline")
 	}
 	if err := writer.SetWriteDeadline(deadline); err != nil {
-		return err
+		// Some platforms (for example Windows pipes) do not support write
+		// deadlines. A probe frame is a single write no larger than PIPE_BUF,
+		// so writing it without a deadline is still atomic from the reader's
+		// point of view; the caller's context bounds the wait.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		_, writeErr := c.stdin.Write(data)
+		return writeErr
 	}
 	canceled := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
