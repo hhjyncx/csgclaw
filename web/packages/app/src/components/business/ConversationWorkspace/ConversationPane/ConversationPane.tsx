@@ -32,7 +32,7 @@ import {
   userDisplayName,
 } from "@/models/conversations";
 import { RoomTaskDialog, RoomTaskReference } from "../RoomTaskDialog";
-import { RoomTaskPanel } from "../RoomTaskPanel";
+import { RoomHoldBanner, RoomTaskPanel } from "../RoomTaskPanel";
 import { RoomMembersPanel } from "@/components/business/RoomMembersPanel";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -47,7 +47,12 @@ import {
   conversationWorkingParticipantsWithActivity,
 } from "@/components/business/ConversationActivityPanel/conversationActivity";
 
-type RoomTaskSlots = { taskPanel?: ReactNode; taskDialog?: ReactNode; taskFooter?: (message: IMMessage) => ReactNode };
+type RoomTaskSlots = {
+  taskPanel?: ReactNode;
+  taskDialog?: ReactNode;
+  holdBanner?: ReactNode;
+  taskFooter?: (message: IMMessage) => ReactNode;
+};
 export function ConversationPane(props: ConversationPaneProps) {
   if (!props.conversation.is_direct && isOnDemandConversation(props.conversation)) {
     return <RoomTaskConversation key={props.conversation.id} {...props} />;
@@ -72,6 +77,18 @@ function RoomTaskConversation(props: ConversationPaneProps) {
       setResumingHold(false);
     }
   };
+  const holdBanner = hold.data ? (
+    <RoomHoldBanner
+      hold={hold.data}
+      resuming={resumingHold}
+      error={holdError}
+      locale={props.locale}
+      t={t}
+      onResume={() => {
+        void resumeHold();
+      }}
+    />
+  ) : null;
   const [params, setParams] = useSearchParams();
   const selected = params.get("task") ?? "";
   const trigger = useRef<HTMLElement | null>(null);
@@ -114,6 +131,7 @@ function RoomTaskConversation(props: ConversationPaneProps) {
     <ConversationPaneContent
       {...props}
       taskFooter={footer}
+      holdBanner={holdBanner}
       taskPanel={
         <RoomTaskPanel
           roomID={conversation.id}
@@ -262,6 +280,7 @@ function ConversationPaneContent({
   memberPanelProps,
   taskPanel,
   taskDialog,
+  holdBanner,
   taskFooter,
 }: ConversationPaneProps & RoomTaskSlots) {
   const description = getConversationDescription(conversation, currentUserID, usersById, locale, t);
@@ -591,6 +610,8 @@ function ConversationPaneContent({
         onToggleChannelTools={onToggleChannelTools}
         onToggleToolCalls={onToggleToolCalls}
       />
+
+      {holdBanner}
 
       <Conversation.MessageList
         footerSlot={
