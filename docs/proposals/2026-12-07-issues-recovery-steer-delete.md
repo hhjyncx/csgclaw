@@ -11,7 +11,7 @@
 
 ## 实施状态（2026-12-07 更新）
 
-**问题 1、2 已实现并验证；问题 3 的实现见 PR #4（`fix/agent-deletion-journal`）。**
+**问题 1、2、3 均已实现并验证（PR #2 / #3 / #4）。**
 
 已完成（问题 1）：
 
@@ -527,6 +527,21 @@ cp bin/csgclaw.exe "$RUN/bin/"
 | UI 上"已作为补充说明发送"的提示 | 未做 | 后续可选 |
 
 验证：`go test ./internal/agentengine/contract ./internal/channel/csgclaw/... ./internal/runtime/codex -run 'Steer|TurnUpdates'`。
+
+## 实施状态（问题 3：永久删除一致性，2026-12-07）
+
+| 能力 | 状态 | 位置 |
+| --- | --- | --- |
+| 删除意图先落盘（`agent-deletions.json`） | 已实现 | `internal/agentengine/agents/deletions.go`（`deletionJournal`） |
+| 意图写入失败即中止，不做任何破坏性操作 | 已实现 | `resource_controller.go` `Delete`（`BeginDeletion` 先于 extensions 清理） |
+| 资源已清、记录落盘失败 → 内存回滚 | 已实现 | `controller.go` `DeleteRecord`（恢复 agents / runtimeRecords / runtimes） |
+| 启动时收尾未完成的删除 | 已实现 | `controller.go` `ReconcileDeletions`（构造器内调用） |
+| 状态文件原子替换（旧式 agent 状态路径） | 已实现 | `store.go` `saveLocked` → `writeFileAtomic` |
+| 记录已在、资源已删 → 按意图完成删除，不再复活 | 已实现 | `ReconcileDeletions` 的 `finishDeletion` |
+| API 语义（202/410、删除进度查询） | 未做 | 当前仍返回 400/500 并在错误里说明，重启后自动收尾 |
+
+验证：`go test ./internal/agentengine/agents -run 'Deletion|Reconcile|DeleteRecord'`；重启服务后
+`~/.csgclaw/agent-deletions.json` 不存在即代表无挂起删除。
 
 ## 实施计划（建议拆 6 个 PR）
 
