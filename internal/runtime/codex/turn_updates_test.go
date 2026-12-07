@@ -15,6 +15,7 @@ func TestTurnUpdatesSteerCurrentTurnAfterCompaction(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		signal := make(chan struct{}, 2)
 		const notice = "Two unread messages. Read the current conversation."
+		var acked uint64
 		ctx := contract.WithTurnInputUpdates(context.Background(), contract.TurnInputUpdates{
 			Ready: signal,
 			Latest: func(after uint64) (uint64, string) {
@@ -23,6 +24,7 @@ func TestTurnUpdatesSteerCurrentTurnAfterCompaction(t *testing.T) {
 				}
 				return 2, notice
 			},
+			Ack: func(through uint64) { acked = through },
 		})
 		f := startQuietTurnWithContext(t, ctx)
 		defer close(f.live.done)
@@ -51,6 +53,9 @@ func TestTurnUpdatesSteerCurrentTurnAfterCompaction(t *testing.T) {
 		}
 		f.live.appClient.handleMessage(appServerWireMessage{ID: request.ID, Result: json.RawMessage(`{"turnId":"turn"}`)})
 		synctest.Wait()
+		if acked != 2 {
+			t.Fatalf("accepted steer was not acknowledged: acked=%d", acked)
+		}
 
 		signal <- struct{}{}
 		time.Sleep(turnUpdateBatchDelay)

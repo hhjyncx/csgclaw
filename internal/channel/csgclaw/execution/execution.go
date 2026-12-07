@@ -361,6 +361,12 @@ func (a *Adapter) Run(ctx context.Context, binding channel.Binding, event channe
 		memorySource = &contract.MemorySource{UserID: event.MemoryUserID, RoomID: turn.RoomID,
 			MessageID: turn.SourceMessageID, Text: event.MemoryText, ReplyTo: event.ThreadRootID, Locale: event.Locale}
 	}
+	if steer := contract.SteerBufferFromContext(ctx); steer != nil {
+		// Consecutive user messages become mid-turn input when the runtime can
+		// accept them; otherwise the ingress worker delivers them as a follow-up
+		// turn instead of cancelling the running one.
+		ctx = contract.WithTurnInputUpdates(ctx, steer.Updates())
+	}
 	result := conversation.Run(ctx, agentengine.TurnRequest{
 		MemorySource:           memorySource,
 		RoomConfiguration:      session,

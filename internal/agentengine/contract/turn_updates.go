@@ -4,10 +4,13 @@ import "context"
 
 // TurnInputUpdates offers coalescible text updates while a turn is running.
 // Latest returns an empty text when there is no update after the supplied sequence.
-// A runtime may leave the updates unread if it cannot accept input mid-turn.
+// Ack reports the highest sequence the runtime delivered to the model; callers
+// keep undelivered text for a follow-up turn. A runtime may leave the updates
+// unread if it cannot accept input mid-turn.
 type TurnInputUpdates struct {
 	Ready  <-chan struct{}
 	Latest func(after uint64) (through uint64, text string)
+	Ack    func(through uint64)
 }
 
 type turnInputUpdatesKey struct{}
