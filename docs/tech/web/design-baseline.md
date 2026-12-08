@@ -100,9 +100,10 @@ acceptance, including commands, examples, and common rejection reasons.
 
 ## Technical decisions
 
-1. Screenshots use `msedge --headless=new --screenshot=... --window-size=... file:///...`, falling
-   back to `chrome`. If no browser is available, the gate degrades to checklist-only with a
-   warning.
+1. Screenshots use headless Edge/Chrome over CDP (`Target.createTarget` +
+   `Emulation.setDeviceMetricsOverride`) so the 390px viewport is real; on Windows a plain
+   `--window-size=390,844` is clamped to ~492 CSS px and produces false overflow results. If no
+   browser is available, the gate degrades to checklist-only with a warning.
 2. stylelint ships with the skill and is enabled per project with `pnpm add -D stylelint` plus
    `npx stylelint`. It never becomes a required CI step.
 3. The starter is a copy source, not a runtime dependency. Pages may only use token variables.
@@ -110,10 +111,15 @@ acceptance, including commands, examples, and common rejection reasons.
    `design-check.md`.
 5. Stage 1 and Stage 3 ship in one pull request; Stage 2 and Stage 4 get their own. No core
    `internal/` logic changes.
+6. Skills installed in the CSGClaw library reach Codex agents through the runtime seed step
+   (`codexSkillSeedSources` in `internal/runtime/codex/runtime.go`): `$CODEX_HOME/skills` first,
+   then `~/.csgclaw/skills`; dot-directories are skipped, and `.csgclaw-host-skills.json` keeps
+   later removals tidy. DSH agents still need a per-agent install.
 
 ## Verification checklist
 
-- [ ] The skill is listed and readable by a fresh agent.
+- [ ] The skill is listed and readable by a fresh agent (Codex agents receive it from the
+      CSGClaw library at runtime start).
 - [ ] The starter passes stylelint; deliberate violations are rejected.
 - [ ] All three breakpoint screenshots exist and show no horizontal scrolling or clipping.
 - [ ] `design-check.md` marks every item pass or fail with evidence.
@@ -140,5 +146,18 @@ acceptance, including commands, examples, and common rejection reasons.
 
 ## Current state
 
-The skill itself is on `feat/design-baseline-skill` (pull request #11). The Stage 1 and Stage 3
-drafts exist locally; this document is the plan of record until they are reviewed and merged.
+Drafted on `feat/design-gate` (stacked on `feat/design-baseline-skill`, pull request #12).
+
+- **Stage 1 (routing)** — implemented: the manager, Codex worker and DSH worker `AGENTS.md` templates
+  route every user-visible deliverable to the skill's hard rules and delivery checklist;
+  `internal/template/embed/manager_basics_test.go` keeps the three templates in sync.
+- **Stage 3 (gate + starter)** — implemented inside the skill: `assets/design-gate.sh` runs the
+  component checks (or the stylelint fallback), captures 1440/768/390 screenshots over CDP and writes
+  `design-check.md`; `assets/starter/index.html` is the minimal page. The starter passes and a
+  deliberate violation fails with the expected list.
+- **Mounting (Codex agents)** — fixed here: the Codex runtime seeds agent homes from the CSGClaw skill
+  library (`~/.csgclaw/skills`) in addition to `$CODEX_HOME/skills`. Verified in an isolated host
+  profile: a freshly created Codex worker received `design-baseline` (manifest and files). DSH agents
+  still need a per-agent install.
+- **Still open** — running the gate inside real model-driven work (needs a live model), the Stage 2
+  review loop, and Stage 4 workflow docs.

@@ -73,3 +73,9 @@ description: 用户可见页面的设计基线。产出或修改任何 HTML/前�
 - 本技能 = 底线（token、间距、语义色、六态、自检）；
 - `frontend-design` = 风格方向（主题、字体、版面取舍）；
 - 两者冲突时：底线优先。
+
+## 安装与到达方式
+
+- 从 Web UI「技能」页安装到本地技能库（`~/.csgclaw/skills`）；Codex 的 manager/worker 在运行时
+  启动时会把该库里的技能同步进各自的 `CODEX_HOME/skills`，无需再单独安装。
+- DSH agent 目前仍按“安装到该 agent”的方式生效，需要在安装时选择目标 agent。
