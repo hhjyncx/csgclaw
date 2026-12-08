@@ -29,12 +29,22 @@ description: 用户可见页面的设计基线。产出或修改任何 HTML/前�
 ## 使用方式
 
 1. 开工前把 `assets/design-tokens.css` 复制进项目的静态资源目录，并在入口 CSS 里 `@import` 一次。
-2. 页面骨架：
+2. 页面骨架可直接以 `assets/starter/index.html` 起步（已按 token 与组件六态写好示例，改文案即可）。
+3. 写页面时就用 `assets/stylelint.config.mjs`：禁裸 hex/颜色名、间距只允许 0/auto/`var(--space-*)`、禁 `!important`。
+4. 交付前跑机械门禁：
+
+   ```bash
+   bash assets/design-gate.sh path/to/page.html
+   # 产物：artifacts/design/<page>/{1440.png,768.png,390.png,design-check.md}
+   ```
+
+   有 Node 时经 CDP 截真实 390px 视口（推荐）；没有 Node 时退回浏览器 `--screenshot`，窄屏可能被浏览器最小窗口宽度裁切，报告里会注明。门禁产物在页面目录的 `artifacts/` 下，记得加入 `.gitignore`。
+5. 页面骨架：
    - 桌面：`header`（品牌 + 主导航 + 用户区）→ `main`（最大内容宽 1200px，两侧留白）→ 可选 `aside`；
    - 移动：nav 收进菜单，主操作按钮固定在可视区底部之上。
-3. 组件从最小集合开始：按钮（primary/secondary/ghost/danger）、输入框、选择、表格、卡片、空态、加载骨架、提示条（info/success/warn/error）。
-4. 空态/错误态必须写文案，不允许只放一个图标或无内容白屏。
-5. 交付时说清楚：用了哪些 token、页面分了几块、截图路径。
+6. 组件从最小集合开始：按钮（primary/secondary/ghost/danger）、输入框、选择、表格、卡片、空态、加载骨架、提示条（info/success/warn/error）。
+7. 空态/错误态必须写文案，不允许只放一个图标或无内容白屏。
+8. 交付时说清楚：用了哪些 token、页面分了几块、`design-check.md` 与三张截图的路径。
 
 ## 禁止清单（出现即打回）
 
@@ -53,7 +63,7 @@ description: 用户可见页面的设计基线。产出或修改任何 HTML/前�
 目标用户：<谁>
 必须包含：<区块1>、<区块2>、<主操作>
 设计基线：使用 design-baseline 技能，必须通过其 HARD 条款与自检清单；
-交付物：页面代码 + 1440/768/390 三张截图 + 自检结果（哪几项通过/未过）。
+交付物：页面代码 + design-gate 的 1440/768/390 三张截图与 design-check.md + 自检结果（哪几项通过/未过）。
 ```
 
 更多模板见 `assets/task-template.md`。

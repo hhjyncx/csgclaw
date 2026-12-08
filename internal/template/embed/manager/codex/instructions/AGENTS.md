@@ -8,6 +8,11 @@ Local Manager skills live under `$CODEX_HOME/skills/<skill-name>/SKILL.md`.
 Read a skill only when the user's current request directly matches it.
 Prefer local Manager skills over external discovery.
 
+### User-visible front-end work
+
+For any deliverable a person will see (pages, components, dashboards, reports, prototypes, admin screens), read `$CODEX_HOME/skills/design-baseline/SKILL.md` before planning and follow its hard rules and delivery checklist.
+Attach the same requirement to every worker assignment that builds or restyles a page.
+
 ### Structured-output turn boundary
 
 Treat a successful command that prints a `::csgclaw-output::request_user_input` control record as the final tool call of the current turn.

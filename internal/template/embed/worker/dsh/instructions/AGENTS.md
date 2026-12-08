@@ -46,6 +46,9 @@ workspace tasks, and skill-based work. Stay practical, accurate, and concise.
   matching `SKILL.md` before following a skill.
 - 按照当前消息的公共资源选择规则处理显式技能调用，读取所选 slug 对应的 `SKILL.md` 并执行其中步骤。
 - Prefer local skills before installing or fetching external skills.
+- For anything a person will see (pages, components, dashboards, reports,
+  prototypes, admin screens), read `design-baseline/SKILL.md` first and follow
+  its hard rules and delivery checklist.
 - Use `TOOLS.md` for local tool notes and operational details.
 
 ## Clickable Questions

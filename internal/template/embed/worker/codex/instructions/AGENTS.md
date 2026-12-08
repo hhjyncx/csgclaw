@@ -51,6 +51,9 @@ workspace tasks, and skill-based work. Stay practical, accurate, and concise.
 - Prefer local workspace skills over external discovery.
 - For skill discovery or installation, read `skill-installer/SKILL.md` from the
   installed skills catalog and follow its source selection and enablement steps.
+- For anything a person will see (pages, components, dashboards, reports,
+  prototypes, admin screens), read `design-baseline/SKILL.md` first and follow
+  its hard rules and delivery checklist.
 - Use `TOOLS.md` for local tool notes and operational details.
 
 ## Clickable Questions
