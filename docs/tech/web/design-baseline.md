@@ -95,10 +95,12 @@ Full version (optional, depends on orchestration): worker delivers, manager star
 and the checklist decides pass or reject. This needs task-level multi-turn handoff, which the
 current single-active-turn model does not provide cheaply, so it is a separate project.
 
-### Stage 4: Workflow documentation (0.5 day)
+### Stage 4: Workflow documentation (0.5 day; shipped)
 
-`docs/tech/web/design-workflow.md` in English and Chinese: design handoff, implementation, and
-acceptance, including commands, examples, and common rejection reasons.
+`docs/tech/web/design-workflow.md` and `docs/tech/web/design-workflow.zh.md`: handoff,
+implementation and acceptance, with commands, deliverables, common rejection reasons and a file
+index. `make check-design PAGE=<page.html>` is the repository-level entry point, and the frontend
+guide (`docs/tech/web/development.md`) points at the same loop.
 
 ## Technical decisions
 
@@ -120,13 +122,20 @@ acceptance, including commands, examples, and common rejection reasons.
 
 ## Verification checklist
 
-- [ ] The skill is listed and readable by a fresh agent (Codex agents receive it from the
-      CSGClaw library at runtime start).
-- [ ] The starter passes stylelint; deliberate violations are rejected.
-- [ ] All three breakpoint screenshots exist and show no horizontal scrolling or clipping.
-- [ ] `design-check.md` marks every item pass or fail with evidence.
-- [ ] No new build dependency; `go build` and `go test ./...` are unaffected.
-- [ ] A newcomer can follow the documentation without asking questions.
+- [x] The skill is listed and readable by a fresh agent — verified in an isolated host profile: a
+      new Codex worker received `design-baseline` (files plus manifest entry) at runtime start.
+- [x] The starter passes the gate and deliberate violations are rejected — `starter/index.html`
+      exits 0; `assets/reject-example/index.html` exits 1 with the expected violation list.
+- [x] All three breakpoint screenshots exist and show no horizontal scrolling or clipping — the gate
+      captures real 1440/768/390 viewports over CDP; the reject example overflows at 390 by design.
+- [x] `design-check.md` marks every automated item pass or fail with counts, and keeps manual items
+      unchecked for a human — a failing page can no longer render as passing.
+- [ ] stylelint path: the gate prefers stylelint, but this host had no working `npx`; the fallback
+      checks ran instead. Re-verify the stylelint branch on a machine with network access.
+- [x] No new build dependency — `go build ./...` passes; the only failing builtin test is the
+      pre-existing `office.soffice` Python import, which also fails on `main`.
+- [x] A newcomer can follow the documentation — `design-workflow.md` / `.zh.md` cover handoff,
+      implementation, acceptance, commands and rejection reasons.
 
 ## Risks
 
@@ -166,5 +175,8 @@ Drafted on `feat/design-gate` (stacked on `feat/design-baseline-skill`, pull req
   library (`~/.csgclaw/skills`) in addition to `$CODEX_HOME/skills`. Verified in an isolated host
   profile: a freshly created Codex worker received `design-baseline` (manifest and files). DSH agents
   still need a per-agent install.
-- **Still open** — running the gate inside real model-driven work (needs a live model), the full
-  manager-handoff review loop, and Stage 4 workflow docs.
+- **Stage 4 (workflow docs)** — implemented: `design-workflow.md` / `design-workflow.zh.md`, the
+  `make check-design` target, a pointer from `development.md`, and `artifacts/` in `.gitignore`.
+- **Still open** — running the gate inside real model-driven work (needs a live model) and the full
+  manager-handoff review loop. A CI gate is optional and deliberately not added: the repository has no
+  page-build pipeline, so the gate stays a local `make check-design` step until one exists.

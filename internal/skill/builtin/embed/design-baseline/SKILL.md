@@ -34,7 +34,8 @@ description: 用户可见页面的设计基线。产出或修改任何 HTML/前�
 4. 交付前跑机械门禁：
 
    ```bash
-   bash assets/design-gate.sh path/to/page.html
+   make check-design PAGE=path/to/page.html     # 在 csgclaw 仓库里
+   bash assets/design-gate.sh path/to/page.html # 独立项目里直接跑脚本
    # 产物：artifacts/design/<page>/{1440.png,768.png,390.png,design-check.md}
    ```
 

@@ -49,7 +49,7 @@ BIN ?= $(SERVER_BIN)
 
 .DEFAULT_GOAL := build
 
-.PHONY: help fmt test check-web-toolchain check-web-layout ensure-web-deps web-install web-dev web-typecheck web-build-assets build-web check-desktop-layout ensure-desktop-deps desktop-dev desktop-backend-bundle desktop-package desktop-package-macos-signed desktop-package-oss desktop-oss-manifest desktop-oss-publish desktop-oss-upload-packages desktop-oss-release build build-all build-server build-server-bin build-codex-cli run clean package package-all release
+.PHONY: help fmt test check-design check-web-toolchain check-web-layout ensure-web-deps web-install web-dev web-typecheck web-build-assets build-web check-desktop-layout ensure-desktop-deps desktop-dev desktop-backend-bundle desktop-package desktop-package-macos-signed desktop-package-oss desktop-oss-manifest desktop-oss-publish desktop-oss-upload-packages desktop-oss-release build build-all build-server build-server-bin build-codex-cli run clean package package-all release
 
 help:
 	@printf '%s\n' \
@@ -70,7 +70,12 @@ help:
 		'make desktop-oss-upload-packages - upload selected immutable desktop packages without changing OSS JSON manifests' \
 		'make build-server-bin - build bin/csgclaw, bin/csgclaw-cli, and bundled Codex' \
 		'make run        - build (no docker images), then run the server' \
+		'make check-design - run the design-baseline gate on PAGE (PAGE=path/to/page.html)' \
 		'make clean      - remove local build outputs'
+
+check-design:
+	@if [ -z "$(PAGE)" ]; then echo "usage: make check-design PAGE=path/to/page.html [OUT=dir]"; exit 2; fi
+	@bash "$(CURDIR)/internal/skill/builtin/embed/design-baseline/assets/design-gate.sh" "$(PAGE)" $(if $(OUT),$(OUT))
 
 fmt:
 	$(GOFMT) -w $(shell find cli cmd internal web -name '*.go')
