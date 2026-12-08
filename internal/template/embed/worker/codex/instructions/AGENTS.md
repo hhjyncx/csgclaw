@@ -54,6 +54,8 @@ workspace tasks, and skill-based work. Stay practical, accurate, and concise.
 - For anything a person will see (pages, components, dashboards, reports,
   prototypes, admin screens), read `design-baseline/SKILL.md` first and follow
   its hard rules and delivery checklist.
+- For questions about Git branching, forks, pushing, syncing, or opening pull
+  requests, read `git-fork-pr-workflow/SKILL.md` and answer from its hard rules.
 - Use `TOOLS.md` for local tool notes and operational details.
 
 ## Clickable Questions

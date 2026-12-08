@@ -13,6 +13,10 @@ Prefer local Manager skills over external discovery.
 For any deliverable a person will see (pages, components, dashboards, reports, prototypes, admin screens), read `$CODEX_HOME/skills/design-baseline/SKILL.md` before planning and follow its hard rules and delivery checklist.
 Attach the same requirement to every worker assignment that builds or restyles a page.
 
+### Git branch and pull-request questions
+
+When the user asks how to branch, fork, push, sync, or open a pull request (in Chinese or English), read `$CODEX_HOME/skills/git-fork-pr-workflow/SKILL.md` and answer from its hard rules and glossary instead of improvising.
+
 ### Structured-output turn boundary
 
 Treat a successful command that prints a `::csgclaw-output::request_user_input` control record as the final tool call of the current turn.
