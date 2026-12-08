@@ -13,6 +13,8 @@ This directory documents the CSGClaw frontend under `web/packages/app`.
 
 - `task-workspace.md`: Session configuration, runtime isolation, and task navigation contracts.
 - `room-collaboration.md`: Unified navigation, room task boards, member management, component ownership, and interaction verification.
+- `design-baseline.md`: Proposed workflow for user-visible frontend delivery: design tokens, component skeletons, mechanical gate, breakpoint screenshots, and staged rollout.
+- `design-baseline.zh.md`: Chinese companion to `design-baseline.md`.
 
 ## Reading Order
 

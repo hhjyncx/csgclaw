@@ -1,0 +1,179 @@
+/* design-baseline tokens · 复制到项目静态资源并用 @import 引入一次。
+   规则：页面内只用这里的变量；不写裸 hex；间距只用 4/8/12/16/24/32/48/64。
+   明暗双主题通过 prefers-color-scheme 自动切换，也可用 data-theme="light|dark" 手动覆盖。 */
+
+:root {
+  /* 中性色阶（浅色主题） */
+  --color-bg: #f7f7f8;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f2f4;
+  --color-border: #e3e5e8;
+  --color-border-strong: #c9ccd1;
+
+  --color-text: #1b1d21;
+  --color-text-secondary: #5b6069;
+  --color-text-tertiary: #8b9099;
+  --color-text-disabled: #b6bac1;
+
+  /* 唯一强调色（按品牌替换，只改这一个） */
+  --color-accent: #2f6bff;
+  --color-accent-hover: #245ae0;
+  --color-accent-weak: #eaf0ff;
+  --color-accent-text: #ffffff;
+
+  /* 状态色（仅表达状态） */
+  --color-success: #17803d;
+  --color-success-weak: #e8f5ed;
+  --color-warning: #a15c00;
+  --color-warning-weak: #fdf3e2;
+  --color-danger: #c22f3d;
+  --color-danger-weak: #fdecee;
+
+  /* 间距 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* 圆角 */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  /* 字体 */
+  --font-sans: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+
+  --text-xs: 12px;   --lh-xs: 1.5;
+  --text-sm: 14px;   --lh-sm: 1.5;
+  --text-md: 16px;   --lh-md: 1.5;
+  --text-lg: 20px;   --lh-lg: 1.35;
+  --text-xl: 28px;   --lh-xl: 1.25;
+  --text-2xl: 40px;  --lh-2xl: 1.2;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 600;
+
+  /* 阴影：只用于浮层 */
+  --shadow-overlay: 0 8px 24px rgba(20, 23, 28, 0.12);
+  --shadow-popover: 0 2px 8px rgba(20, 23, 28, 0.10);
+
+  /* 焦点环 */
+  --focus-ring: 0 0 0 3px var(--color-accent-weak);
+  --focus-ring-offset: 0 0 0 2px var(--color-surface);
+}
+
+[data-theme="dark"] {
+  --color-bg: #16181c;
+  --color-surface: #1e2126;
+  --color-surface-muted: #24272d;
+  --color-border: #30343b;
+  --color-border-strong: #454a53;
+
+  --color-text: #eceef1;
+  --color-text-secondary: #b3b8c0;
+  --color-text-tertiary: #868c95;
+  --color-text-disabled: #5f656e;
+
+  --color-accent: #6f9bff;
+  --color-accent-hover: #8bb0ff;
+  --color-accent-weak: #1e2a44;
+  --color-accent-text: #0f1520;
+
+  --color-success: #4fc07a;
+  --color-success-weak: #16281d;
+  --color-warning: #e0a44a;
+  --color-warning-weak: #2b2214;
+  --color-danger: #f0737f;
+  --color-danger-weak: #2e191c;
+
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-popover: 0 2px 8px rgba(0, 0, 0, 0.35);
+
+  --focus-ring: 0 0 0 3px var(--color-accent-weak);
+  --focus-ring-offset: 0 0 0 2px var(--color-surface);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #16181c;
+    --color-surface: #1e2126;
+    --color-surface-muted: #24272d;
+    --color-border: #30343b;
+    --color-border-strong: #454a53;
+    --color-text: #eceef1;
+    --color-text-secondary: #b3b8c0;
+    --color-text-tertiary: #868c95;
+    --color-text-disabled: #5f656e;
+    --color-accent: #6f9bff;
+    --color-accent-hover: #8bb0ff;
+    --color-accent-weak: #1e2a44;
+    --color-accent-text: #0f1520;
+    --color-success: #4fc07a;
+    --color-success-weak: #16281d;
+    --color-warning: #e0a44a;
+    --color-warning-weak: #2b2214;
+    --color-danger: #f0737f;
+    --color-danger-weak: #2e191c;
+    --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45);
+    --shadow-popover: 0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* 基础重置（可选） */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: var(--weight-regular) var(--text-md)/var(--lh-md) var(--font-sans);
+}
+:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
+
+/* 常用组件骨架，按需删除 */
+.btn {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  height: 36px; padding: 0 var(--space-4);
+  border-radius: var(--radius-md); border: 1px solid var(--color-border-strong);
+  background: var(--color-surface); color: var(--color-text);
+  font: var(--weight-medium) var(--text-sm)/1 var(--font-sans);
+  cursor: pointer; transition: background .12s ease, border-color .12s ease;
+}
+.btn:hover { background: var(--color-surface-muted); }
+.btn:active { transform: translateY(0.5px); }
+.btn:disabled { color: var(--color-text-disabled); border-color: var(--color-border); cursor: not-allowed; }
+.btn--primary {
+  background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-text);
+}
+.btn--primary:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
+.btn--ghost { background: transparent; border-color: transparent; color: var(--color-text-secondary); }
+.btn--ghost:hover { background: var(--color-surface-muted); color: var(--color-text); }
+.btn--danger { background: var(--color-danger-weak); border-color: var(--color-danger); color: var(--color-danger); }
+
+.field { display: grid; gap: var(--space-1); }
+.field > label { font: var(--weight-medium) var(--text-sm)/var(--lh-sm) var(--font-sans); color: var(--color-text-secondary); }
+.field > input, .field > select, .field > textarea {
+  height: 36px; padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text);
+  font: var(--weight-regular) var(--text-sm)/var(--lh-sm) var(--font-sans);
+}
+.field > textarea { height: auto; padding: var(--space-2) var(--space-3); }
+.field > :where(input, select, textarea):focus-visible { border-color: var(--color-accent); }
+
+.card {
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg); padding: var(--space-5);
+}
+
+.alert { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); font: var(--weight-regular) var(--text-sm)/var(--lh-sm) var(--font-sans); }
+.alert--info { background: var(--color-accent-weak); color: var(--color-accent); }
+.alert--success { background: var(--color-success-weak); color: var(--color-success); }
+.alert--warn { background: var(--color-warning-weak); color: var(--color-warning); }
+.alert--error { background: var(--color-danger-weak); color: var(--color-danger); }
