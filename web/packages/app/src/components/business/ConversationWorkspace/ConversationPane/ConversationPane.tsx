@@ -1,4 +1,4 @@
-import { parseTurnProgress } from "@/models/turnProgress";
+import { parseTurnProgress, progressActive } from "@/models/turnProgress";
 import { conversationCompacting } from "@/models/contextCompaction";
 import { conversationMemoryAgent } from "@/components/business/ConversationPane/useConversationMemory";
 import { CloudPrivacyDialog } from "@/components/business/CloudPrivacyDialog";
@@ -245,6 +245,11 @@ function ConversationPaneContent({
   onComposerCompositionStart,
   onComposerCompositionEnd,
   onSendMessage,
+  conversationBusy,
+  interjectChoice,
+  onInterjectChoiceChange,
+  queuedSendCount,
+  interjectNotice,
   cloudSendConfirmation,
   onRetrySend,
   onStopSend,
@@ -326,6 +331,16 @@ function ConversationPaneContent({
   const workingParticipantsWithActivity = useMemo(
     () => conversationWorkingParticipantsWithActivity(workingParticipants, activityAgents, activityEntries, t),
     [activityAgents, activityEntries, workingParticipants, t],
+  );
+  // Direct chats do not hold a work lease, so the composer also derives "busy" from the
+  // running turn progress to keep the interject affordance truthful.
+  const activeTurnProgress = useMemo(
+    () =>
+      conversation.messages.some((message) => {
+        const progress = parseTurnProgress(message);
+        return Boolean(progress && progressActive(progress));
+      }),
+    [conversation.messages],
   );
   const cloudAgentUserID = conversation.cloud_agent?.user_id;
   const pendingCloudReply =
@@ -671,6 +686,7 @@ function ConversationPaneContent({
         composerDisabled={composerDisabled}
         composerDisabledReason={compacting ? t("contextCompacting") : composerDisabledReason}
         composerError={composerError}
+        agentBusy={activeTurnProgress}
         managerDirect={managerDirect}
         onRetrySaveDraft={onRetrySaveDraft}
         onDismissDraftSaveError={onDismissDraftSaveError}
@@ -719,6 +735,11 @@ function ConversationPaneContent({
         onPreviewAttachment={handlePreviewAttachment}
         onRetrySend={onRetrySend}
         onSendMessage={onSendMessage}
+        conversationBusy={conversationBusy}
+        interjectChoice={interjectChoice}
+        onInterjectChoiceChange={onInterjectChoiceChange}
+        queuedSendCount={queuedSendCount}
+        interjectNotice={interjectNotice}
         onStopSend={onStopSend}
         onUndoRemoveAttachment={onUndoRemoveAttachment}
         onStopWorkingTurn={onStopWorkingTurn}

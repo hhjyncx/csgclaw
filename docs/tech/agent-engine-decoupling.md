@@ -124,6 +124,14 @@ acknowledges the highest sequence it delivered to the model.
 Attachments, task instructions, notifications, control commands, and messages
 from other participants keep the queue path.
 
+The Web composer exposes the same choice to the user while a turn is running:
+an "interject" (插话) mode sends the text immediately so the server can fold it
+into the running turn, while a "queue" (排队) mode holds the message locally and
+sends it as its own turn after the current one finishes. `Ctrl`/`Cmd`+`Enter`
+always interjects; the choice is per-session UI state and does not change the
+server-side fallback (a message that cannot be steered is simply queued as the
+next turn). Queued messages are shown in the composer hint until they are sent.
+
 ## Agent deletion journal
 
 Deleting an Agent removes several kinds of state: the persisted Agent record,
