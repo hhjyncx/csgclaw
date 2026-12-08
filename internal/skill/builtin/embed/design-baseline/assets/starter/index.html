@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>页面骨架</title>
+    <!-- 1) 设计令牌：颜色、间距、圆角、字体、焦点环
+         复制到项目时把 assets/design-tokens.css 放到页面同目录，href 改为 design-tokens.css -->
+    <link rel="stylesheet" href="../design-tokens.css" />
+    <style>
+      /* 2) 只写这个页面自己的布局；组件样式来自 design-tokens.css */
+      body { margin: 0; }
+
+      .page { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; }
+
+      .topbar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3);
+        padding: var(--space-3) var(--space-6);
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-surface);
+      }
+      .topbar h1 { margin: 0; font: var(--weight-bold) var(--text-lg)/var(--lh-lg) var(--font-sans); }
+      .topbar .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
+
+      .content {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+        gap: var(--space-6); align-items: start;
+        width: 100%; max-width: 1280px; margin: 0 auto; padding: var(--space-6);
+      }
+      @media (max-width: 960px) {
+        .content { grid-template-columns: minmax(0, 1fr); padding: var(--space-4); }
+      }
+
+      .card h2 { margin: 0 0 var(--space-2); font: var(--weight-bold) var(--text-md)/var(--lh-md) var(--font-sans); }
+      .card p { margin: 0 0 var(--space-4); color: var(--color-text-secondary);
+                font: var(--weight-regular) var(--text-sm)/var(--lh-sm) var(--font-sans); }
+      .card .stack { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+      .row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+      /* 状态用字 + 点，不靠颜色单独区分 */
+      .status { display: inline-flex; align-items: center; gap: var(--space-2);
+                font: var(--weight-medium) var(--text-sm)/var(--lh-sm) var(--font-sans);
+                color: var(--color-text-secondary); }
+      .status::before { content: ""; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--color-text-tertiary); }
+      .status--run::before { background: var(--color-accent); }
+      .status--ok::before { background: var(--color-success); }
+      .status--fail::before { background: var(--color-danger); }
+
+      .empty { padding: var(--space-7) var(--space-4); text-align: center; color: var(--color-text-tertiary);
+               font: var(--weight-regular) var(--text-sm)/var(--lh-sm) var(--font-sans); }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <h1>页面标题</h1>
+        <div class="actions">
+          <span class="status status--run">执行中</span>
+          <button class="btn btn--ghost" type="button">次要操作</button>
+          <button class="btn btn--primary" type="button">主操作</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="card" aria-labelledby="main-title">
+          <h2 id="main-title">主要内容</h2>
+          <p>一句话说明这块内容解决什么问题。</p>
+
+          <div class="field">
+            <label for="name">名称</label>
+            <input id="name" placeholder="输入名称" />
+          </div>
+
+          <div class="stack">
+            <div class="alert alert--info">提示：说明类信息。</div>
+            <div class="alert alert--error">错误：说清原因，并给出下一步动作。</div>
+          </div>
+
+          <div class="stack">
+            <div class="row">
+              <button class="btn" type="button">默认</button>
+              <button class="btn btn--primary" type="button">主要</button>
+              <button class="btn" type="button" disabled>不可用</button>
+              <button class="btn btn--danger" type="button">危险操作</button>
+            </div>
+            <div class="row">
+              <span class="status status--ok">成功</span>
+              <span class="status status--fail">失败</span>
+              <span class="status">空闲</span>
+            </div>
+          </div>
+        </section>
+
+        <aside class="card" aria-label="同排面板">
+          <h2>同排面板</h2>
+          <p class="empty">暂无内容（空态要给出下一步动作）。</p>
+        </aside>
+      </main>
+    </div>
+  </body>
+</html>

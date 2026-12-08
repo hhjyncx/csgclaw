@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 任务工作台（反面示例）</title>
+<style>
+  /* 反面示例：故意违反 design-baseline 的硬条款，用来演示门禁的失败输出。 */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    color: #111111;
+    background: #ffffff;
+  }
+  .hero {
+    padding: 96px 24px;
+    text-align: center;
+    background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
+    color: #ffffff;
+    min-width: 480px;
+  }
+  .hero h1 { font-size: 42px; margin: 0 0 12px; }
+  .hero p { color: rgba(255, 255, 255, 0.8); font-size: 13px; margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 48px 24px; }
+  .card {
+    padding: 24px;
+    border-radius: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.35);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 8px 32px rgba(31, 38, 135, 0.2);
+  }
+  .num { font-size: 13px; color: #9ca3af !important; letter-spacing: 0.2em; }
+  .card h2 { font-size: 13px; margin: 8px 0; }
+  .cta {
+    display: inline-block;
+    margin: 32px auto 0;
+    padding: 10px 18px;
+    border: 0;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+  }
+  .icon-btn {
+    border: 0;
+    background: transparent;
+    color: #6b7280;
+    font-size: 20px;
+  }
+  .stat { font-size: 12px; color: #e5e7eb; margin-top: 12px; }
+</style>
+</head>
+<body>
+  <header class="hero">
+    <h1>让 AI 更聪明地工作</h1>
+    <p>一站式任务工作台，连接你的团队与智能体。</p>
+    <button class="cta">立即开始</button>
+    <div class="stat">已服务 10,000+ 团队</div>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <div class="num">01</div>
+      <h2>极速响应</h2>
+      <button class="icon-btn" aria-hidden="true">→</button>
+    </section>
+    <section class="card">
+      <div class="num">02</div>
+      <h2>安全可靠</h2>
+      <button class="icon-btn" aria-hidden="true">→</button>
+    </section>
+    <section class="card">
+      <div class="num">03</div>
+      <h2>持续进化</h2>
+      <button class="icon-btn" aria-hidden="true">→</button>
+    </section>
+  </main>
+</body>
+</html>

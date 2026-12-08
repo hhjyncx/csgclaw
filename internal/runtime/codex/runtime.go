@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"csgclaw/internal/runtime/conversationconfig"
+	skilllocal "csgclaw/internal/skill/local"
 	skill "csgclaw/internal/skill/state"
 	"csgclaw/internal/taskconfig"
 	"encoding/json"
@@ -1198,21 +1199,29 @@ func (r *Runtime) seedCodexHomeSkillsForExecutionMode(runtimeCodexHome, executio
 		return err
 	}
 
-	sourceRoot, err := hostCodexSkillsPath()
+	sources, err := codexSkillSeedSources()
 	if err != nil {
-		return nil
+		return err
 	}
-	entries, err := os.ReadDir(sourceRoot)
-	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("read host codex skills %s: %w", sourceRoot, err)
+	currentHostSkills := make([]string, 0, 16)
+	seenSkills := make(map[string]struct{}, 16)
+	for _, source := range sources {
+		entries, err := os.ReadDir(source)
+		if err != nil {
+			if !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("read host codex skills %s: %w", source, err)
+			}
+			continue
 		}
-		entries = nil
-	}
-
-	currentHostSkills := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if name := safeSkillEntryName(entry.Name()); name != "" {
+		for _, entry := range entries {
+			name := safeSkillEntryName(entry.Name())
+			if name == "" || strings.HasPrefix(name, ".") || !entry.IsDir() {
+				continue
+			}
+			if _, ok := seenSkills[name]; ok {
+				continue
+			}
+			seenSkills[name] = struct{}{}
 			currentHostSkills = append(currentHostSkills, name)
 		}
 	}
@@ -1230,10 +1239,13 @@ func (r *Runtime) seedCodexHomeSkillsForExecutionMode(runtimeCodexHome, executio
 			return fmt.Errorf("refresh host codex skill %q: %w", name, err)
 		}
 	}
-
-	if len(entries) > 0 {
-		if err := r.copyDir(sourceRoot, targetRoot); err != nil {
-			return fmt.Errorf("seed runtime codex skills %s: %w", targetRoot, err)
+	for _, name := range currentHostSkills {
+		source, ok := skillSourceContaining(sources, name)
+		if !ok {
+			continue
+		}
+		if err := r.copyDir(filepath.Join(source, name), filepath.Join(targetRoot, name)); err != nil {
+			return fmt.Errorf("seed runtime codex skill %q: %w", name, err)
 		}
 	}
 	manifest := hostSkillsManifest{Names: currentHostSkills}
@@ -2187,6 +2199,46 @@ func hostCodexAuthPath() (string, error) {
 		return "", err
 	}
 	return filepath.Join(home, ".codex", "auth.json"), nil
+}
+
+// codexSkillSeedSources lists the skill roots copied into every Codex agent
+// home, highest priority first. Besides the Codex host skills directory, the
+// CSGClaw skill library is included so skills installed from the Web UI reach
+// agents without a separate Codex-level install.
+func codexSkillSeedSources() ([]string, error) {
+	sources := make([]string, 0, 2)
+	seen := make(map[string]struct{}, 2)
+	add := func(root string) {
+		root = strings.TrimSpace(root)
+		if root == "" {
+			return
+		}
+		clean := filepath.Clean(root)
+		if _, ok := seen[clean]; ok {
+			return
+		}
+		seen[clean] = struct{}{}
+		sources = append(sources, clean)
+	}
+	if root, err := hostCodexSkillsPath(); err == nil {
+		add(root)
+	}
+	if root, err := skilllocal.SkillsRoot(); err == nil {
+		add(root)
+	}
+	if len(sources) == 0 {
+		return nil, fmt.Errorf("resolve codex skill sources")
+	}
+	return sources, nil
+}
+
+func skillSourceContaining(sources []string, name string) (string, bool) {
+	for _, root := range sources {
+		if _, err := os.Stat(filepath.Join(root, name)); err == nil {
+			return root, true
+		}
+	}
+	return "", false
 }
 
 func hostCodexSkillsPath() (string, error) {

@@ -83,26 +83,31 @@ Deliverables: the three assets, the script, documentation, and a worked example.
 Acceptance: deliberate raw hex, off-scale spacing, and `!important` are all rejected; the starter
 passes the config; the three screenshots render without layout breaks.
 
-### Stage 2: Review loop (2–3 days; later)
+### Stage 2: Review loop (2–3 days; lightweight part shipped)
 
-Lightweight version (preferred): no reviewer subagent. Use the checklist and screenshots from
-Stage 3 as the acceptance artifact and let the manager self-review for two weeks before deciding
-whether automation is worth it.
+Lightweight version (shipped): no reviewer subagent. The worker delivers code plus the three
+screenshots and `design-check.md` using `assets/delivery-template.md`; the manager accepts or rejects
+in two minutes against the gate result, the screenshots and the manual checklist. Rejections use the
+template's two-round cap, and `assets/reject-example/` shows a real failing page with its gate output
+and rejection note.
 
 Full version (optional, depends on orchestration): worker delivers, manager starts a review turn,
 and the checklist decides pass or reject. This needs task-level multi-turn handoff, which the
 current single-active-turn model does not provide cheaply, so it is a separate project.
 
-### Stage 4: Workflow documentation (0.5 day)
+### Stage 4: Workflow documentation (0.5 day; shipped)
 
-`docs/tech/web/design-workflow.md` in English and Chinese: design handoff, implementation, and
-acceptance, including commands, examples, and common rejection reasons.
+`docs/tech/web/design-workflow.md` and `docs/tech/web/design-workflow.zh.md`: handoff,
+implementation and acceptance, with commands, deliverables, common rejection reasons and a file
+index. `make check-design PAGE=<page.html>` is the repository-level entry point, and the frontend
+guide (`docs/tech/web/development.md`) points at the same loop.
 
 ## Technical decisions
 
-1. Screenshots use `msedge --headless=new --screenshot=... --window-size=... file:///...`, falling
-   back to `chrome`. If no browser is available, the gate degrades to checklist-only with a
-   warning.
+1. Screenshots use headless Edge/Chrome over CDP (`Target.createTarget` +
+   `Emulation.setDeviceMetricsOverride`) so the 390px viewport is real; on Windows a plain
+   `--window-size=390,844` is clamped to ~492 CSS px and produces false overflow results. If no
+   browser is available, the gate degrades to checklist-only with a warning.
 2. stylelint ships with the skill and is enabled per project with `pnpm add -D stylelint` plus
    `npx stylelint`. It never becomes a required CI step.
 3. The starter is a copy source, not a runtime dependency. Pages may only use token variables.
@@ -110,15 +115,27 @@ acceptance, including commands, examples, and common rejection reasons.
    `design-check.md`.
 5. Stage 1 and Stage 3 ship in one pull request; Stage 2 and Stage 4 get their own. No core
    `internal/` logic changes.
+6. Skills installed in the CSGClaw library reach Codex agents through the runtime seed step
+   (`codexSkillSeedSources` in `internal/runtime/codex/runtime.go`): `$CODEX_HOME/skills` first,
+   then `~/.csgclaw/skills`; dot-directories are skipped, and `.csgclaw-host-skills.json` keeps
+   later removals tidy. DSH agents still need a per-agent install.
 
 ## Verification checklist
 
-- [ ] The skill is listed and readable by a fresh agent.
-- [ ] The starter passes stylelint; deliberate violations are rejected.
-- [ ] All three breakpoint screenshots exist and show no horizontal scrolling or clipping.
-- [ ] `design-check.md` marks every item pass or fail with evidence.
-- [ ] No new build dependency; `go build` and `go test ./...` are unaffected.
-- [ ] A newcomer can follow the documentation without asking questions.
+- [x] The skill is listed and readable by a fresh agent — verified in an isolated host profile: a
+      new Codex worker received `design-baseline` (files plus manifest entry) at runtime start.
+- [x] The starter passes the gate and deliberate violations are rejected — `starter/index.html`
+      exits 0; `assets/reject-example/index.html` exits 1 with the expected violation list.
+- [x] All three breakpoint screenshots exist and show no horizontal scrolling or clipping — the gate
+      captures real 1440/768/390 viewports over CDP; the reject example overflows at 390 by design.
+- [x] `design-check.md` marks every automated item pass or fail with counts, and keeps manual items
+      unchecked for a human — a failing page can no longer render as passing.
+- [ ] stylelint path: the gate prefers stylelint, but this host had no working `npx`; the fallback
+      checks ran instead. Re-verify the stylelint branch on a machine with network access.
+- [x] No new build dependency — `go build ./...` passes; the only failing builtin test is the
+      pre-existing `office.soffice` Python import, which also fails on `main`.
+- [x] A newcomer can follow the documentation — `design-workflow.md` / `.zh.md` cover handoff,
+      implementation, acceptance, commands and rejection reasons.
 
 ## Risks
 
@@ -140,5 +157,26 @@ acceptance, including commands, examples, and common rejection reasons.
 
 ## Current state
 
-The skill itself is on `feat/design-baseline-skill` (pull request #11). The Stage 1 and Stage 3
-drafts exist locally; this document is the plan of record until they are reviewed and merged.
+Drafted on `feat/design-gate` (stacked on `feat/design-baseline-skill`, pull request #12).
+
+- **Stage 1 (routing)** — implemented: the manager, Codex worker and DSH worker `AGENTS.md` templates
+  route every user-visible deliverable to the skill's hard rules and delivery checklist;
+  `internal/template/embed/manager_basics_test.go` keeps the three templates in sync.
+- **Stage 3 (gate + starter)** — implemented inside the skill: `assets/design-gate.sh` runs the
+  component checks (or the stylelint fallback), captures 1440/768/390 screenshots over CDP and writes
+  `design-check.md`; `assets/starter/index.html` is the minimal page. The starter passes and a
+  deliberate violation fails with the expected list.
+- **Stage 2 (lightweight acceptance)** — implemented as documentation and examples inside the skill:
+  `assets/delivery-template.md` defines the worker delivery reply, the manager's three-step acceptance
+  pass and the rejection note with a two-round cap; `assets/reject-example/` is a deliberately
+  non-compliant page with its real gate output. The gate's report now marks automated checks
+  dynamically and adds an off-scale type-size check, so a failing page cannot look like it passed.
+- **Mounting (Codex agents)** — fixed here: the Codex runtime seeds agent homes from the CSGClaw skill
+  library (`~/.csgclaw/skills`) in addition to `$CODEX_HOME/skills`. Verified in an isolated host
+  profile: a freshly created Codex worker received `design-baseline` (manifest and files). DSH agents
+  still need a per-agent install.
+- **Stage 4 (workflow docs)** — implemented: `design-workflow.md` / `design-workflow.zh.md`, the
+  `make check-design` target, a pointer from `development.md`, and `artifacts/` in `.gitignore`.
+- **Still open** — running the gate inside real model-driven work (needs a live model) and the full
+  manager-handoff review loop. A CI gate is optional and deliberately not added: the repository has no
+  page-build pipeline, so the gate stays a local `make check-design` step until one exists.

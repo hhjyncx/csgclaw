@@ -258,6 +258,28 @@ src/pages/WorkspacePage/components/
 - Use React Testing Library with jsdom for component behavior: render the public component, query by role/label/text, drive interactions with `userEvent.setup()`, and assert user-visible output, disabled/loading/error states, or emitted callbacks.
 - Do not replace unit tests with component tests when logic is already extracted. Test pure helpers directly, then add one or two component tests for the wiring that a user can observe.
 
+## Design Baseline And Delivery Gate
+
+- Any page, component, dashboard, report or prototype a person will see follows the
+  `design-baseline` skill. Read it before planning; its hard rules win over personal taste.
+- Deliver code plus the 1440/768/390 screenshots and `design-check.md`, using the skill's
+  `assets/delivery-template.md`. A delivery without all three is not ready for review.
+- Run the gate from the repository root:
+
+  ```bash
+  make check-design PAGE=web/packages/app/public/prototypes/example.html
+  # or directly:
+  bash internal/skill/builtin/embed/design-baseline/assets/design-gate.sh <page.html> [outdir]
+  ```
+
+  The gate writes `1440.png`, `768.png`, `390.png` and `design-check.md` under
+  `artifacts/design/<page>/`, which is generated output and belongs in `.gitignore`.
+  Exit code 0 means the automated checks passed; manual items still need a human look.
+- Reviewers accept in three steps: the gate result is PASS, all three screenshots exist without
+  overflow or clipping, and the manual checklist is filled in. Rejections use the two-round cap in
+  `assets/delivery-template.md`; `assets/reject-example/` shows a concrete failing page.
+- The workflow rationale and rollout stages live in `docs/tech/web/design-baseline.md`.
+
 ## Generated Output
 
 - Do not manually edit `web/static-dist`.

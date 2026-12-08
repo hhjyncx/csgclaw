@@ -29,12 +29,23 @@ description: 用户可见页面的设计基线。产出或修改任何 HTML/前�
 ## 使用方式
 
 1. 开工前把 `assets/design-tokens.css` 复制进项目的静态资源目录，并在入口 CSS 里 `@import` 一次。
-2. 页面骨架：
+2. 页面骨架可直接以 `assets/starter/index.html` 起步（已按 token 与组件六态写好示例，改文案即可）。
+3. 写页面时就用 `assets/stylelint.config.mjs`：禁裸 hex/颜色名、间距只允许 0/auto/`var(--space-*)`、禁 `!important`。
+4. 交付前跑机械门禁：
+
+   ```bash
+   make check-design PAGE=path/to/page.html     # 在 csgclaw 仓库里
+   bash assets/design-gate.sh path/to/page.html # 独立项目里直接跑脚本
+   # 产物：artifacts/design/<page>/{1440.png,768.png,390.png,design-check.md}
+   ```
+
+   有 Node 时经 CDP 截真实 390px 视口（推荐）；没有 Node 时退回浏览器 `--screenshot`，窄屏可能被浏览器最小窗口宽度裁切，报告里会注明。门禁产物在页面目录的 `artifacts/` 下，记得加入 `.gitignore`。
+5. 页面骨架：
    - 桌面：`header`（品牌 + 主导航 + 用户区）→ `main`（最大内容宽 1200px，两侧留白）→ 可选 `aside`；
    - 移动：nav 收进菜单，主操作按钮固定在可视区底部之上。
-3. 组件从最小集合开始：按钮（primary/secondary/ghost/danger）、输入框、选择、表格、卡片、空态、加载骨架、提示条（info/success/warn/error）。
-4. 空态/错误态必须写文案，不允许只放一个图标或无内容白屏。
-5. 交付时说清楚：用了哪些 token、页面分了几块、截图路径。
+6. 组件从最小集合开始：按钮（primary/secondary/ghost/danger）、输入框、选择、表格、卡片、空态、加载骨架、提示条（info/success/warn/error）。
+7. 空态/错误态必须写文案，不允许只放一个图标或无内容白屏。
+8. 按 `assets/delivery-template.md` 的格式交付：代码 + 三张截图 + `design-check.md` + 使用了哪些 token + 页面分块 + 未过项。
 
 ## 禁止清单（出现即打回）
 
@@ -46,6 +57,21 @@ description: 用户可见页面的设计基线。产出或修改任何 HTML/前�
 - 加载中只放一句"加载中…"而没有骨架或进度；
 - 表单无 label、无错误提示、无禁用态。
 
+## 交付与验收
+
+**Worker**：按 `assets/delivery-template.md` 回复，缺任一项视为未交付。
+
+**Manager / 验收人**（2 分钟）：
+
+1. 看 `design-check.md`：结果是 **通过 / PASS**，自动检查项没有 `[ ]`；
+2. 看三张截图：1440 / 768 / 390 都在，无横向滚动、无裁切；390 下主操作仍在首屏；
+3. 对照 `assets/review-checklist.md` 人工项：空态/错误态文案、焦点态、对比度。
+
+任一不过即打回，打回文案见 `assets/delivery-template.md`；同一页面最多两轮，第二轮仍不过时退回到
+最小可用版本（只保留主操作与必要信息）。
+
+反面示例见 `assets/reject-example/`：一个故意违规的页面、门禁的真实 FAIL 输出与打回文案。
+
 ## 任务描述模板（可直接粘进任务）
 
 ```
@@ -53,7 +79,7 @@ description: 用户可见页面的设计基线。产出或修改任何 HTML/前�
 目标用户：<谁>
 必须包含：<区块1>、<区块2>、<主操作>
 设计基线：使用 design-baseline 技能，必须通过其 HARD 条款与自检清单；
-交付物：页面代码 + 1440/768/390 三张截图 + 自检结果（哪几项通过/未过）。
+交付物：页面代码 + design-gate 的 1440/768/390 三张截图与 design-check.md + 自检结果（哪几项通过/未过）。
 ```
 
 更多模板见 `assets/task-template.md`。
@@ -63,3 +89,9 @@ description: 用户可见页面的设计基线。产出或修改任何 HTML/前�
 - 本技能 = 底线（token、间距、语义色、六态、自检）；
 - `frontend-design` = 风格方向（主题、字体、版面取舍）；
 - 两者冲突时：底线优先。
+
+## 安装与到达方式
+
+- 从 Web UI「技能」页安装到本地技能库（`~/.csgclaw/skills`）；Codex 的 manager/worker 在运行时
+  启动时会把该库里的技能同步进各自的 `CODEX_HOME/skills`，无需再单独安装。
+- DSH agent 目前仍按“安装到该 agent”的方式生效，需要在安装时选择目标 agent。

@@ -2215,6 +2215,7 @@ func TestRuntimeCreateRefreshesCodexSkillsFromHost(t *testing.T) {
 	root := t.TempDir()
 	hostCodexHome := filepath.Join(t.TempDir(), "shared-codex-home")
 	t.Setenv("CODEX_HOME", hostCodexHome)
+	isolateSkillLibraryHome(t)
 	hostSkillsRoot := filepath.Join(hostCodexHome, "skills")
 	if err := os.MkdirAll(filepath.Join(hostSkillsRoot, "fresh"), 0o755); err != nil {
 		t.Fatal(err)
@@ -2291,6 +2292,7 @@ func TestRuntimeCreateRefreshesCodexSkillsFromHost(t *testing.T) {
 func TestSeedCodexHomeSkillsPreservesUnmanagedSkillsWithoutManifest(t *testing.T) {
 	hostCodexHome := filepath.Join(t.TempDir(), "shared-codex-home")
 	t.Setenv("CODEX_HOME", hostCodexHome)
+	isolateSkillLibraryHome(t)
 	hostSkillsRoot := filepath.Join(hostCodexHome, "skills")
 	if err := os.MkdirAll(filepath.Join(hostSkillsRoot, "host-skill"), 0o755); err != nil {
 		t.Fatal(err)
@@ -2740,6 +2742,7 @@ func TestRuntimeCreateOverlaysManagerTemplateAfterHostSkills(t *testing.T) {
 	root := t.TempDir()
 	hostCodexHome := filepath.Join(t.TempDir(), "shared-codex-home")
 	t.Setenv("CODEX_HOME", hostCodexHome)
+	isolateSkillLibraryHome(t)
 	hostSkillsRoot := filepath.Join(hostCodexHome, "skills")
 	if err := os.MkdirAll(filepath.Join(hostSkillsRoot, "agent-creator"), 0o755); err != nil {
 		t.Fatal(err)
@@ -3830,8 +3833,12 @@ func assertRuntimeSkillFile(t *testing.T, path, want string, wantPerm os.FileMod
 	if err != nil {
 		t.Fatalf("stat runtime skill file %s: %v", path, err)
 	}
-	if got := info.Mode().Perm(); got != wantPerm {
-		t.Fatalf("runtime skill file %s perm = %o, want %o", path, got, wantPerm)
+	// Windows does not report POSIX permission bits for regular files; only
+	// verify the mode on platforms where os.Stat exposes it faithfully.
+	if stdruntime.GOOS != "windows" {
+		if got := info.Mode().Perm(); got != wantPerm {
+			t.Fatalf("runtime skill file %s perm = %o, want %o", path, got, wantPerm)
+		}
 	}
 }
 
@@ -4500,5 +4507,51 @@ func TestSessionEnvironmentReplacesInheritedCallbackURL(t *testing.T) {
 	}
 	if !reflect.DeepEqual(callbacks, []string{"CSGCLAW_BASE_URL=http://127.0.0.1:19091"}) {
 		t.Fatalf("effective callback environment = %v", callbacks)
+	}
+}
+
+func isolateSkillLibraryHome(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	return home
+}
+
+func writeSeedSkill(t *testing.T, dir, content string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSeedCodexHomeSkillsIncludesSkillLibrary(t *testing.T) {
+	home := isolateSkillLibraryHome(t)
+	hostCodexHome := filepath.Join(t.TempDir(), "shared-codex-home")
+	t.Setenv("CODEX_HOME", hostCodexHome)
+
+	libraryRoot := filepath.Join(home, ".csgclaw", "skills")
+	writeSeedSkill(t, filepath.Join(libraryRoot, "design-baseline"), "# Library\n")
+	writeSeedSkill(t, filepath.Join(libraryRoot, "shared"), "# Library Shared\n")
+	writeSeedSkill(t, filepath.Join(hostCodexHome, "skills", "shared"), "# Host Shared\n")
+
+	runtimeCodexHome := filepath.Join(t.TempDir(), "runtime-codex-home")
+	rt := New(Dependencies{})
+	if err := rt.seedCodexHomeSkills(runtimeCodexHome); err != nil {
+		t.Fatalf("seedCodexHomeSkills() error = %v", err)
+	}
+	runtimeSkillsRoot := filepath.Join(runtimeCodexHome, "skills")
+	assertRuntimeSkillFile(t, filepath.Join(runtimeSkillsRoot, "design-baseline", "SKILL.md"), "# Library\n", 0o644)
+	assertRuntimeSkillFile(t, filepath.Join(runtimeSkillsRoot, "shared", "SKILL.md"), "# Host Shared\n", 0o644)
+
+	var manifest hostSkillsManifest
+	if err := readJSONFile(os.ReadFile, filepath.Join(runtimeCodexHome, hostSkillsManifestName), &manifest); err != nil {
+		t.Fatalf("read host skills manifest: %v", err)
+	}
+	if !slices.Equal(manifest.Names, []string{"shared", "design-baseline"}) {
+		t.Fatalf("host skills manifest = %#v, want host and library skills", manifest.Names)
 	}
 }

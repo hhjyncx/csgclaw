@@ -144,3 +144,19 @@ func TestManagerScheduledTaskSkillIsEmbedded(t *testing.T) {
 		t.Fatal("missing scheduling route")
 	}
 }
+
+func TestTemplatesRouteUserVisibleWorkThroughDesignBaseline(t *testing.T) {
+	roots := []string{CodexManagerRoot, CodexWorkerRoot, DSHWorkerRoot}
+	for _, root := range roots {
+		instructions, err := fs.ReadFile(FS(), path.Join(root, InstructionsDirName, "AGENTS.md"))
+		if err != nil {
+			t.Fatalf("read %s instructions: %v", root, err)
+		}
+		if !strings.Contains(string(instructions), "design-baseline") {
+			t.Fatalf("%s instructions do not route user-visible page work through design-baseline", root)
+		}
+		if !strings.Contains(string(instructions), "hard rules") || !strings.Contains(string(instructions), "delivery checklist") {
+			t.Fatalf("%s instructions do not require the hard rules and delivery checklist", root)
+		}
+	}
+}
