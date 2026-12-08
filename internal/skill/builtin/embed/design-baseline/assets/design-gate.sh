@@ -64,7 +64,20 @@ if [ $STYLELINT_OK -eq 0 ]; then
     | grep -vE '\b(0|4|8|12|16|24|32|48|64)px\b' \
     | grep -v 'var(--space' || true)"
   [ -n "$SPACING_HITS" ] && while IFS= read -r line; do add_violation "off-scale spacing: ${line}"; done <<< "$SPACING_HITS"
+
+  TYPE_HITS="$(grep -nE 'font-size[[:space:]]*:' "$TARGET" \
+    | grep -E '[0-9]+px' \
+    | grep -vE '\b(12|14|16|20|28|40)px\b' \
+    | grep -v 'var(--' || true)"
+  [ -n "$TYPE_HITS" ] && while IFS= read -r line; do add_violation "off-scale type: ${line}"; done <<< "$TYPE_HITS"
 fi
+
+HEX_COUNT="$(printf '%s' "$VIOLATIONS" | grep -c '^- raw color:' || true)"
+IMPORTANT_COUNT="$(printf '%s' "$VIOLATIONS" | grep -c '^- !important:' || true)"
+SPACING_COUNT="$(printf '%s' "$VIOLATIONS" | grep -c '^- off-scale spacing:' || true)"
+TYPE_COUNT="$(printf '%s' "$VIOLATIONS" | grep -c '^- off-scale type:' || true)"
+STYLELINT_COUNT="$(printf '%s' "$VIOLATIONS" | grep -c '^- stylelint:' || true)"
+mark() { if [ "$1" -gt 0 ]; then echo "- [ ]"; else echo "- [x]"; fi; }
 
 # --- 3) breakpoint screenshots ----------------------------------------------
 # Preferred: CDP via screenshot.mjs, because headless Chromium on Windows clamps
@@ -150,17 +163,20 @@ if [ -n "$VIOLATIONS" ]; then RESULT="不通过 / FAIL"; FAILED=1; else RESULT="
   echo "- Time: $(date -Iseconds)"
   echo "- Result: **$RESULT**"
   echo
-  echo "## Hard rules"
+  echo "## Automated checks"
   echo
-  echo "- [x] Single accent color"
-  echo "- [x] Tokens only (no raw hex)"
-  echo "- [x] 8pt spacing scale"
-  echo "- [x] Five-step type scale"
-  echo "- [x] Semantic colors"
-  echo "- [ ] Component states (verify hover/focus/active/disabled/loading by hand)"
-  echo "- [x] No decoration"
-  echo "- [ ] Readability (contrast >= 4.5:1, line length <= 78ch)"
-  echo "- [ ] Responsive (1440/768/390 reviewed in screenshots)"
+  echo "$(mark $((HEX_COUNT + STYLELINT_COUNT))) Tokens only (no raw hex) — $((HEX_COUNT + STYLELINT_COUNT)) hit(s)"
+  echo "$(mark $IMPORTANT_COUNT) No \`!important\` — $IMPORTANT_COUNT hit(s)"
+  echo "$(mark $SPACING_COUNT) 8pt spacing scale — $SPACING_COUNT hit(s)"
+  echo "$(mark $TYPE_COUNT) Five-step type scale (12/14/16/20/28/40) — $TYPE_COUNT hit(s)"
+  echo
+  echo "## Manual review"
+  echo
+  echo "- [ ] Single accent color, semantic colors only for status"
+  echo "- [ ] Component states: hover/focus-visible/disabled/loading"
+  echo "- [ ] No decoration (gradient hero, glass cards, decorative 01/02/03)"
+  echo "- [ ] Readability: contrast >= 4.5:1, line length <= 78ch"
+  echo "- [ ] Responsive: 1440/768/390 reviewed in the screenshots above"
   echo
   echo "## Screenshots"
   echo

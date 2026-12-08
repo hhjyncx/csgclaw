@@ -83,11 +83,13 @@ Deliverables: the three assets, the script, documentation, and a worked example.
 Acceptance: deliberate raw hex, off-scale spacing, and `!important` are all rejected; the starter
 passes the config; the three screenshots render without layout breaks.
 
-### Stage 2: Review loop (2–3 days; later)
+### Stage 2: Review loop (2–3 days; lightweight part shipped)
 
-Lightweight version (preferred): no reviewer subagent. Use the checklist and screenshots from
-Stage 3 as the acceptance artifact and let the manager self-review for two weeks before deciding
-whether automation is worth it.
+Lightweight version (shipped): no reviewer subagent. The worker delivers code plus the three
+screenshots and `design-check.md` using `assets/delivery-template.md`; the manager accepts or rejects
+in two minutes against the gate result, the screenshots and the manual checklist. Rejections use the
+template's two-round cap, and `assets/reject-example/` shows a real failing page with its gate output
+and rejection note.
 
 Full version (optional, depends on orchestration): worker delivers, manager starts a review turn,
 and the checklist decides pass or reject. This needs task-level multi-turn handoff, which the
@@ -155,9 +157,14 @@ Drafted on `feat/design-gate` (stacked on `feat/design-baseline-skill`, pull req
   component checks (or the stylelint fallback), captures 1440/768/390 screenshots over CDP and writes
   `design-check.md`; `assets/starter/index.html` is the minimal page. The starter passes and a
   deliberate violation fails with the expected list.
+- **Stage 2 (lightweight acceptance)** — implemented as documentation and examples inside the skill:
+  `assets/delivery-template.md` defines the worker delivery reply, the manager's three-step acceptance
+  pass and the rejection note with a two-round cap; `assets/reject-example/` is a deliberately
+  non-compliant page with its real gate output. The gate's report now marks automated checks
+  dynamically and adds an off-scale type-size check, so a failing page cannot look like it passed.
 - **Mounting (Codex agents)** — fixed here: the Codex runtime seeds agent homes from the CSGClaw skill
   library (`~/.csgclaw/skills`) in addition to `$CODEX_HOME/skills`. Verified in an isolated host
   profile: a freshly created Codex worker received `design-baseline` (manifest and files). DSH agents
   still need a per-agent install.
-- **Still open** — running the gate inside real model-driven work (needs a live model), the Stage 2
-  review loop, and Stage 4 workflow docs.
+- **Still open** — running the gate inside real model-driven work (needs a live model), the full
+  manager-handoff review loop, and Stage 4 workflow docs.
