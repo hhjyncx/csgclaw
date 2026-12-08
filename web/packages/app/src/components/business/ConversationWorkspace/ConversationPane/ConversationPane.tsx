@@ -32,13 +32,14 @@ import {
   userDisplayName,
 } from "@/models/conversations";
 import { RoomTaskDialog, RoomTaskReference } from "../RoomTaskDialog";
-import { RoomHoldBanner, RoomTaskPanel } from "../RoomTaskPanel";
+import { RoomHoldControl, RoomTaskPanel } from "../RoomTaskPanel";
+
 import { RoomMembersPanel } from "@/components/business/RoomMembersPanel";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { type IMMessage } from "@/models/conversations";
 import { roomTaskParent, roomTaskMessageAnchors } from "@/models/roomTasks";
-import { resumeRoomTasks } from "@/api/tasks";
+import { holdRoomTasks, resumeRoomTasks } from "@/api/tasks";
 import { localizeAPIError } from "@/shared/i18n";
 import { useRoomHold, useRoomTasks } from "../useRoomTasks";
 import {
@@ -50,7 +51,7 @@ import {
 type RoomTaskSlots = {
   taskPanel?: ReactNode;
   taskDialog?: ReactNode;
-  holdBanner?: ReactNode;
+  holdAction?: ReactNode;
   taskFooter?: (message: IMMessage) => ReactNode;
 };
 export function ConversationPane(props: ConversationPaneProps) {
@@ -64,7 +65,20 @@ function RoomTaskConversation(props: ConversationPaneProps) {
   const query = useRoomTasks(conversation);
   const hold = useRoomHold(conversation);
   const [resumingHold, setResumingHold] = useState(false);
+  const [pausingHold, setPausingHold] = useState(false);
   const [holdError, setHoldError] = useState("");
+  const pauseHold = async () => {
+    setPausingHold(true);
+    setHoldError("");
+    try {
+      await holdRoomTasks(conversation.id, "paused");
+      await Promise.all([hold.refetch(), query.refetch()]);
+    } catch (error) {
+      setHoldError(errorMessage(error));
+    } finally {
+      setPausingHold(false);
+    }
+  };
   const resumeHold = async () => {
     setResumingHold(true);
     setHoldError("");
@@ -77,18 +91,20 @@ function RoomTaskConversation(props: ConversationPaneProps) {
       setResumingHold(false);
     }
   };
-  const holdBanner = hold.data ? (
-    <RoomHoldBanner
-      hold={hold.data}
-      resuming={resumingHold}
-      error={holdError}
-      locale={props.locale}
+  const holdAction = (
+    <RoomHoldControl
+      held={Boolean(hold.data)}
+      busy={pausingHold || resumingHold}
       t={t}
-      onResume={() => {
-        void resumeHold();
+      onToggle={() => {
+        if (hold.data) {
+          void resumeHold();
+          return;
+        }
+        void pauseHold();
       }}
     />
-  ) : null;
+  );
   const [params, setParams] = useSearchParams();
   const selected = params.get("task") ?? "";
   const trigger = useRef<HTMLElement | null>(null);
@@ -131,7 +147,7 @@ function RoomTaskConversation(props: ConversationPaneProps) {
     <ConversationPaneContent
       {...props}
       taskFooter={footer}
-      holdBanner={holdBanner}
+      holdAction={holdAction}
       taskPanel={
         <RoomTaskPanel
           roomID={conversation.id}
@@ -285,7 +301,7 @@ function ConversationPaneContent({
   memberPanelProps,
   taskPanel,
   taskDialog,
-  holdBanner,
+  holdAction,
   taskFooter,
 }: ConversationPaneProps & RoomTaskSlots) {
   const description = getConversationDescription(conversation, currentUserID, usersById, locale, t);
@@ -607,7 +623,14 @@ function ConversationPaneContent({
         currentUserID={currentUserID}
         usersById={usersById}
         description={description}
-        headerAccessory={conversation.cloud_agent ? undefined : tools.toolbar}
+        headerAccessory={
+          conversation.cloud_agent ? undefined : (
+            <>
+              {tools.toolbar}
+              {holdAction}
+            </>
+          )
+        }
         inviteActionLabel={inviteActionLabel}
         selectedMessageCount={selectedMessageCount}
         selectedVisibleMessageCount={visibleMessages.length}
@@ -625,8 +648,6 @@ function ConversationPaneContent({
         onToggleChannelTools={onToggleChannelTools}
         onToggleToolCalls={onToggleToolCalls}
       />
-
-      {holdBanner}
 
       <Conversation.MessageList
         footerSlot={

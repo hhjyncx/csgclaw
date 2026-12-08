@@ -49,7 +49,7 @@ Set `CSGCLAW_RESUME_AFTER_RESTART` on the CSGClaw server process to decide what 
 - `never`: same as `ask`, but the notice states that automatic recovery is disabled.
 - `auto`: legacy behavior; the Manager is notified and may continue without a human decision.
 
-Pausing a room (`participant work stop`) or a human stopping a parent task persists a room/task hold under `~/.csgclaw/tasks/holds.json`. While a hold is in force, `plan`, `start`, `dispatch`, execution claim, recovery and task-level resume are rejected with a `409 room_paused` error; `POST .../tasks/{task_id}/resume` or `POST .../tasks/resume` clears it and tells the Manager to continue.
+Pausing a room (`participant work stop`) or a human stopping a parent task persists a room/task hold under `~/.csgclaw/tasks/holds.json`. While a hold is in force, `plan`, `start`, `dispatch`, execution claim, recovery and task-level resume are rejected with a `409 room_paused` error; `POST .../tasks/{task_id}/resume` or `POST .../tasks/resume` clears it and tells the Manager to continue. The Web UI exposes the same hold as a persistent pause/resume toggle in the conversation header (it only appears while the room actually holds one), so a paused room can be resumed without stopping participant work again.
 
 ```sh
 CSGCLAW_RESUME_AFTER_RESTART=auto csgclaw serve

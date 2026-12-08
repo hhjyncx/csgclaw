@@ -50,6 +50,11 @@ Apply these rules when changing user-visible layout, controls, navigation, field
 - **INTR-02:** Interject is the default and `Ctrl`/`Cmd`+`Enter` always interjects. After a send, acknowledge the outcome in the composer ("已插话到当前轮" / "已排队，本轮结束后自动发送") instead of relying on the transcript alone; a steered message may render inside the running turn.
 - **INTR-03:** "Busy" for these affordances must be derived from the running turn, not only from the room work lease: direct chats have no lease while a turn is still running. Keep the fallback truthful — when the server cannot steer (attachments, task instructions, notifications, another room, no active turn yet), the message is queued and the hint must say so.
 
+## Room Hold
+
+- **HOLD-01:** The room hold (pause/resume) control is a persistent header toggle with a stateful icon and label, not a banner above the transcript; a banner is clipped or overlapped at narrow widths and steals layout space from the conversation.
+- **HOLD-02:** Show pending while the hold request is in flight, disable the toggle then, and surface failures with a retryable message; the control only appears while the room actually holds a hold or a pending task exists.
+
 ## Verification And Handoff
 
 - Run the applicable checks in [development.md](development.md). Add focused regression coverage for changed behavior using the existing tooling; documentation-only edits do not require frontend runtime tests.
